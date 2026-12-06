@@ -100,7 +100,7 @@ Builds:
 
   - versionName: 0.4.0
     versionCode: 7
-    commit: 4c5c19f5f7d324dd448833c61579ae7066fb7735
+    commit: 3d21d0ea0aaba0350f3f7c94474565eb0b329375
     subdir: android
     gradle:
       - yes
