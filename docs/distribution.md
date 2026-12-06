@@ -9,7 +9,7 @@ why "get it on F-Droid" cannot mean "get the .deb on F-Droid".
 | Signed APT repository (GitHub Pages) | `pkg install freebuff-repo && pkg install freebuff-native` | live, both architectures, updates through `pkg` |
 | Release debs | `pkg install ./freebuff-native_<version>_<arch>.deb` | live on `v1.3.1` |
 | TUR | `pkg install freebuff-native` after `tur-repo` | recipe draft in `tur/`, request open at termux-user-repository/tur#3109 |
-| F-Droid | install an app, then set up Termux | the 0.4.1 app is tagged [`android-v0.4.1`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.4.1) and published; signed APK SHA-256 `c1164e4a685d84611ebfac13d9b591ea49d9ed1fa1c7e76531cd635e0cd273b7`; the [android](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47639850161) and [test](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47639850207) tag runs are green; 0.4.0 used the retired Pages URL and is superseded; the 0.2.0 submission [!60082](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60082) had a green pipeline but was closed by the maintainer under the three-month maintenance policy and is not being resubmitted; a local `fdroid build` of the 9.5.2 line passes ([verification](fdroid-verification.md)) |
+| F-Droid | install an app, then set up Termux | the 0.5.0 app is tagged [`android-v0.5.0`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.0) and published; signed APK SHA-256 `8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`; the [android](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504550) and [test](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504660) tag runs are green; the 0.5.0 asset is signed with the build machine's debug key, which differs from 0.4.1, so uninstall 0.4.1 before installing it; 0.4.0 used the retired Pages URL and is superseded; the 0.2.0 submission [!60082](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60082) had a green pipeline but was closed by the maintainer under the three-month maintenance policy and is not being resubmitted; a local `fdroid build` of the 9.5.2 line passes ([verification](fdroid-verification.md)) |
 | Upstream docs | a Termux line in freebuff's docs | comment on CodebuffAI/freebuff#1688; no PR yet |
 
 ## APT repository
@@ -99,12 +99,15 @@ app's accessible terminal: the program stays in Termux, and the app supplies the
 grid, footer keys and a Paste button that saves clipboard images where the
 Termux process can read them.
 
-The 0.4.1 app is tagged
-[`android-v0.4.1`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.4.1)
-and published; its signed APK SHA-256 is
-`c1164e4a685d84611ebfac13d9b591ea49d9ed1fa1c7e76531cd635e0cd273b7`. The 0.4.0
-and v1.3.0 releases used the retired Pages path and are superseded by 0.4.1
-and 1.3.1. The 0.2.0 submission was closed and is not being resubmitted:
+The 0.5.0 app is tagged
+[`android-v0.5.0`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.0)
+at `fc3eea1761d596643cf13b736b946f5585c465a7` and published; its signed APK
+SHA-256 is
+`8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`. That APK
+is signed with the build machine's debug key, which differs from 0.4.1's, so
+0.4.1 has to be uninstalled before 0.5.0 is installed over it; F-Droid signs its
+own build. The 0.4.0 and v1.3.0 releases used the retired Pages path and are
+superseded by 0.5.0 and 1.3.1. The 0.2.0 submission was closed and is not being resubmitted:
 
 - `android-v0.2.0` points at `35666ef91f2dac2f65ab259ca0fabb4fd87dbf44`; the
   tag's `android` and `test` runs are green.
