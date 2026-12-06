@@ -12,17 +12,13 @@
         <item name="android:windowBackground">#fafafa</item>
     </style>
 
-    <!-- The clipboard relay takes focus for a fraction of a second.  It is
-         completely transparent, never dims Termux behind it, and has no
-         preview or animation of its own. -->
-    <style name="ClipboardRelayTheme" parent="@android:style/Theme.Translucent.NoTitleBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">false</item>
-        <item name="android:windowDisablePreview">true</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowIsFloating">false</item>
-        <item name="android:windowContentOverlay">@null</item>
-        <item name="android:windowAnimationStyle">@null</item>
+    <!-- The terminal page: same app, but dark system bars so the status and
+         navigation icons stay legible against the grid's background. -->
+    <style name="TerminalTheme" parent="AppTheme">
+        <item name="android:statusBarColor">#101418</item>
+        <item name="android:navigationBarColor">#101418</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:windowBackground">#101418</item>
     </style>
 </resources>

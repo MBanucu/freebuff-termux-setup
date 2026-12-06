@@ -65,6 +65,11 @@ expected = [
     APP / "res" / "drawable" / "ic_launcher.xml",
     JAVA / "MainActivity.java",
     JAVA / "FreebuffAgent.java",
+    JAVA / "TerminalActivity.java",
+    JAVA / "TermuxCommands.java",
+    JAVA / "LiveStream.java",
+    JAVA / "ControlPort.java",
+    JAVA / "TermuxImageStore.java",
     FASTLANE / "title.txt",
     FASTLANE / "short_description.txt",
     FASTLANE / "full_description.txt",
@@ -121,6 +126,23 @@ if manifest is not None:
         check(launcher is not None
               and launcher.get(NS + "name") == "android.intent.category.LAUNCHER",
               "the activity has a launcher category")
+
+        activities = {a.get(NS + "name"): a
+                      for a in application.findall("activity")}
+        check(".ClipboardRelayActivity" not in activities,
+              "the clipboard relay activity is gone", sorted(activities))
+        check("freebuff-clipboard" not in read(APP / "AndroidManifest.xml"),
+              "the manifest no longer exposes a clipboard URI")
+        terminal = activities.get(".TerminalActivity")
+        check(terminal is not None,
+              "the manifest declares the terminal activity", sorted(activities))
+        check(terminal is not None
+              and terminal.get(NS + "exported") == "false",
+              "the terminal activity is not exported",
+              None if terminal is None else terminal.get(NS + "exported"))
+        soft_input = None if terminal is None else terminal.get(NS + "windowSoftInputMode")
+        check(soft_input is not None and "adjustResize" in soft_input,
+              "the terminal keeps its grid above the keyboard", soft_input)
 
 # --- gradle ------------------------------------------------------------------
 
@@ -197,15 +219,16 @@ check(termux_script.startswith("#!/bin/sh\n") and termux_build.stat().st_mode & 
 check('exec bash "$0" "$@"' in termux_script,
       "the Termux build script re-execs bash for its arrays")
 
-runtime_modules = ("android-accessible-terminal", "termux-setup-framework")
+runtime_modules = ("android-accessible-terminal", "termux-setup-framework",
+                   "termux-run-command", "termux-result")
 for artifact in runtime_modules:
     module_version = catalog_version(artifact)
     check(module_version is not None, "the catalog pins " + artifact, module_version)
     check('module = "io.github.mbanucu:' + artifact + '"' in catalog
           and 'version.ref = "' + artifact + '"' in catalog,
           "the catalog exposes " + artifact + " by module coordinate")
-check(catalog_version("android-accessible-terminal") == "0.3.4",
-      "the result terminal is pinned to AAT 0.3.4",
+check(catalog_version("android-accessible-terminal") == "0.6.3",
+      "the terminal view is pinned to AAT 0.6.3",
       catalog_version("android-accessible-terminal"))
 check(catalog_version("termux-setup-framework") == "0.3.4",
       "the shared screens and transport are pinned to the framework 0.3.4",
@@ -217,14 +240,15 @@ check(bool(runtime), "the app depends on the pinned runtime modules", "")
 allowed_runtime = {
     "implementation(libs.android.accessible.terminal)",
     "implementation(libs.termux.setup.framework)",
+    "implementation(libs.termux.run.command)",
+    "implementation(libs.termux.result)",
 }
 check(all(line in allowed_runtime for line in runtime),
       "the shipped app adds only the pinned runtime modules", ", ".join(runtime))
 check("implementation(libs.android.accessible.terminal)" in runtime,
       "the shipped app embeds the AAT result terminal", ", ".join(runtime))
-check("implementation(libs.termux.run.command)" not in runtime
-      and "implementation(libs.termux.result)" not in runtime,
-      "the Termux RUN_COMMAND integration arrives through the framework",
+check("implementation(libs.termux.run.command)" in runtime,
+      "the terminal page starts commands through the pinned Termux module",
       ", ".join(runtime))
 check("androidTestImplementation" in gradle,
       "the end-to-end test is a test-only dependency")
@@ -257,7 +281,8 @@ if strings_root is not None:
 sources = [read(path) for path in sorted(JAVA.glob("*.java"))]
 used = set()
 for source in sources:
-    used.update(re.findall(r"R\.string\.(\w+)", source))
+    # Not android.R.string.*: that is the platform's own resource table.
+    used.update(re.findall(r"(?<![\w.])R\.string\.(\w+)", source))
 unknown = sorted(used - set(strings))
 check(not unknown, "every string the code uses is defined", ", ".join(unknown))
 
@@ -312,6 +337,18 @@ for path in sorted(JAVA.glob("*.java")):
               path.name + " does not re-type the " + key + " result key")
     check("output_log" not in source,
           path.name + " has no reference to the removed local log pane")
+
+check(not (JAVA / "ClipboardRelayActivity.java").exists(),
+      "the clipboard relay source is deleted")
+check("ClipboardRelayTheme" not in read(APP / "res" / "values" / "themes.xml"),
+      "the clipboard relay theme is deleted")
+terminal_source = read(JAVA / "TerminalActivity.java")
+check("extends Activity" in terminal_source and "TerminalView" in terminal_source,
+      "the terminal page hosts an interactive TerminalView")
+check("pasteFromClipboard" in terminal_source,
+      "the terminal page pastes text and images from the clipboard")
+check("TermuxCommands.send" in terminal_source,
+      "the terminal page starts freebuff in Termux")
 
 # --- fdroiddata --------------------------------------------------------------
 

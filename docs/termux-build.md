@@ -137,7 +137,7 @@ hard-coded version.
 All versions are pinned exactly in `android/gradle/libs.versions.toml`: AGP,
 `compileSdk`/`minSdk`/`targetSdk`, `versionCode`/`versionName`, the shared setup
 framework (`termux-setup-framework` `0.3.4`), the read-only terminal view
-(`android-accessible-terminal` `0.3.4`), and the four `androidx.test` artifacts
+(`android-accessible-terminal` `0.6.3`), and the four `androidx.test` artifacts
 (`runner`, `rules`, `ext:junit`, `uiautomator`) plus the JVM-only JUnit
 dependency. The framework pins and brings the `io.github.mbanucu` Termux
 integration modules (`termux-run-command` and `termux-result`, both `0.1.0`)
@@ -184,6 +184,23 @@ project. AGP 9.5 also announces `android.builtInKotlin=false` as deprecated
 `UNSUPPORTED_PROJECT_OPTION_USE` category, and
 `android.sync.suppressAgpWarnings` in `android/gradle.properties` keeps them out
 of the build log. Nothing else is suppressed.
+
+## Device work from this host
+
+The phone can be unlocked without typing the PIN by hand: the host's
+`phone-tools` install provides `phone-unlock`, which takes the PIN from the
+file named by `$PHONE_SECRETS`. Source the phone-tools environment first if
+that variable is not already exported:
+
+```bash
+set -a; . ~/.config/phone-tools/env; set +a
+phone-unlock
+```
+
+`phone-unlock` wakes the phone, enters the PIN and reports `unlocked`; on a
+failure it exits non-zero. Keep the PIN off command lines and out of logs. The
+same profile also carries the network helpers (`phone-adb-wifi`, `phone-doctor`,
+`phone-fix-forwarding`), so no manual keyguard driving is needed.
 
 ## What is still missing
 

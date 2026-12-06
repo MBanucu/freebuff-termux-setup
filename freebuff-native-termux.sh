@@ -45,7 +45,6 @@
 #   config.sh   the freebuff binary, parser data, credentials and ripgrep
 #   release.sh  the official release download and checksum
 #   shim.sh     the LD_PRELOAD spawn shim (upstream #1688)
-#   clipboard.sh the xclip/wl-paste shims that relay Android's clipboard
 #   wrapper.sh  the generated launcher and the final health check
 
 set -euo pipefail
@@ -54,7 +53,6 @@ set -euo pipefail
 # individual helpers (and the test harness that sources single functions) can be
 # used under `set -u` without ordering assumptions.
 declare CFG='' BIN='' GLIBC_DIR='' WRAPPER='' CACHE='' PKGARCH='' LOADER=''
-declare CLIPBOARD_BIN=''
 declare IDX_PATH='' MACHINE='' SHIM='' SHIM_SRC='' SHIM_TARGET='' SHIM_PREBUILT=''
 declare RELEASE_TARGET='' RELEASE_VERSION='' RELEASE_SUM='' RELEASE_URL=''
 FORCE=0 DRY_RUN=0 CHECK=0 COPY_CREDS=1 FROM='' DOWNLOAD=0
@@ -65,7 +63,7 @@ SCRIPT_DIR=${BASH_SOURCE[0]%/*}
 if [[ $SCRIPT_DIR == "${BASH_SOURCE[0]}" ]]; then SCRIPT_DIR=.; fi
 SCRIPT_DIR=$(cd "$SCRIPT_DIR" && pwd)
 
-for module in common termux glibc config release shim clipboard wrapper; do
+for module in common termux glibc config release shim wrapper; do
     if [[ ! -f $SCRIPT_DIR/lib/$module.sh ]]; then
         printf '[x] missing installer module: %s\n' "$SCRIPT_DIR/lib/$module.sh" >&2
         exit 1
@@ -128,7 +126,6 @@ init_paths() {
     BIN=$CFG/freebuff
     GLIBC_DIR=$PREFIX/glibc
     WRAPPER=$PREFIX/bin/freebuff
-    CLIPBOARD_BIN=$PREFIX/lib/freebuff-native/clipboard/bin
     CACHE=${TMPDIR:-$PREFIX/tmp}/freebuff-native
     SHIM=$CFG/freebuff-spawn-shim.so
     SHIM_SRC=$SCRIPT_DIR/shim/freebuff-spawn-shim.c
@@ -175,7 +172,6 @@ main() {
     ensure_glibc
     ensure_config
     ensure_shim
-    ensure_clipboard
     ensure_wrapper
     finish_install
 }

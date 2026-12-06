@@ -54,7 +54,7 @@ through RUN_COMMAND; it then reports the installer's own `--check` output.
   brings the Termux integration modules
   `io.github.mbanucu:termux-run-command:0.1.0` and
   `io.github.mbanucu:termux-result:0.1.0` (MIT) transitively, and
-  `io.github.mbanucu:android-accessible-terminal:0.3.4` (GPL-3.0-or-later),
+  `io.github.mbanucu:android-accessible-terminal:0.4.0` (GPL-3.0-or-later),
   all from Maven Central; AndroidX/UI Automator are androidTest only
 - INTERNET is loopback-only: it carries a running command's output back to the
   page over the framework's live-output socket; no remote host is contacted,

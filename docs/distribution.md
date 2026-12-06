@@ -94,7 +94,10 @@ command through `RUN_COMMAND`, and reports `--check` on the shared result
 screen as one merged Result card. A status-only check has no raw terminal or
 copy action; install and uninstall results keep the read-only terminal and copy.
 The menu footer and About page show the packaged app version, the framework
-version, and the agent and its capabilities.
+version, and the agent and its capabilities. "Open freebuff" runs the TUI in the
+app's accessible terminal: the program stays in Termux, and the app supplies the
+grid, footer keys and a Paste button that saves clipboard images where the
+Termux process can read them.
 
 The 0.4.1 app is tagged
 [`android-v0.4.1`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.4.1)
@@ -162,9 +165,10 @@ The app's `INTERNET` permission is used only for the framework's loopback
 live-output socket, which carries a running command's output back to the page.
 No remote host is contacted and nothing leaves the device; the installer in
 Termux performs the download, visibly. The APK's runtime dependencies are
-the shared `termux-setup-framework` and the Termux modules it brings
-(`termux-run-command`, `termux-result`), plus `android-accessible-terminal`;
-only AndroidX and UI Automator are `androidTest`-only.
+the shared `termux-setup-framework`, `android-accessible-terminal`, and the
+Termux modules `termux-run-command` and `termux-result` (the framework uses the
+last two too; the terminal page starts its own command with them); only AndroidX
+and UI Automator are `androidTest`-only.
 
 ## What actually drives adoption
 

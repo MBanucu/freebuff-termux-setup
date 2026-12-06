@@ -122,8 +122,10 @@ public final class FreebuffAgent implements SetupAgent {
                                     + "source, credentials and projects stay.",
                             "dpkg -P freebuff-native")));
 
+    // No OPEN_AGENT: the framework's open action only brings Termux to the
+    // front, while this app's host action starts the TUI in its own terminal.
     private static final Set<Capability> CAPABILITIES = Collections.unmodifiableSet(
-            EnumSet.of(Capability.OPEN_AGENT, Capability.DIAGNOSTICS, Capability.PURGE));
+            EnumSet.of(Capability.DIAGNOSTICS, Capability.PURGE));
 
     @Override
     public String id() {
