@@ -98,6 +98,15 @@ Builds:
     output: app/build/outputs/apk/release/*.apk
     prebuild: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
 
+  - versionName: 0.4.0
+    versionCode: 7
+    commit: 4c5c19f5f7d324dd448833c61579ae7066fb7735
+    subdir: android
+    gradle:
+      - yes
+    output: app/build/outputs/apk/release/*.apk
+    prebuild: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
+
 MaintainerNotes: |-
   This repository ships two artefacts: the Termux package (tags `v*`, e.g.
   v1.1.0) and this app (tags `android-v*`). Version checks are manual on
@@ -127,5 +136,5 @@ MaintainerNotes: |-
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 0.3.3
-CurrentVersionCode: 6
+CurrentVersion: 0.4.0
+CurrentVersionCode: 7

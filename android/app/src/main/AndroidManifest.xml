@@ -39,5 +39,31 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Clipboard relay for Termux. It is started by Termux's termux-open
+          command (an implicit ACTION_VIEW on a freebuff-clipboard:// URI), takes
+          focus for a moment, copies the current clip into this app's media
+          directory and finishes. The activity checks the launching uid when
+          Android provides it, and otherwise requires the one-shot request file
+          the installer's shim writes into this app's media directory. The
+          request carries a 128-bit token and must be fresh, so a stale or
+          guessed request cannot read the clipboard. See lib/clipboard.sh for
+          the Termux half of the bridge.
+        -->
+        <activity
+            android:name=".ClipboardRelayActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/clipboard_relay_label"
+            android:noHistory="true"
+            android:taskAffinity="com.termux"
+            android:theme="@style/ClipboardRelayTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="freebuff-clipboard" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
