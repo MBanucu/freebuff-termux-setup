@@ -109,7 +109,7 @@ Builds:
 
   - versionName: 0.4.1
     versionCode: 8
-    commit: da4543671fb74c5af63ab0b9ab2990ddd34200bc
+    commit: f40109c2f228f693b76ef3523b4f07ae57521c80
     subdir: android
     gradle:
       - yes
