@@ -5,7 +5,7 @@ the only shape an F-Droid listing can take: a small app that
 detects Termux, explains the download, asks for consent, and hands one command
 to Termux through `RUN_COMMAND`.
 
-**Status: builds and runs; 0.4.1 is the current app version.** CI compiles the
+**Status: builds and runs; 0.5.0 is the current app version.** CI compiles the
 APK and the test APK; the instrumentation test has run on an aarch64 device
 against a real Termux, and the screenshots in `fastlane/` come from that run.
 Post-merge CI also runs the Overview/Setup/menu, consent, About-version, check
@@ -64,15 +64,24 @@ fixes that URL and was tagged `android-v0.4.1` at
 `android` and `test` gates are green in runs
 [47639850161](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47639850161)
 and [47639850207](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47639850207).
+The 0.5.0 app was tagged `android-v0.5.0` at
+`fc3eea1761d596643cf13b736b946f5585c465a7`; `freebuff-termux-setup-0.5.0.apk`
+has SHA-256
+`8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`, and the
+`android` and `test` gates are green in runs
+[47693504550](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504550)
+and [47693504660](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504660).
+It is signed with the build machine's debug key, which differs from 0.4.1's, so
+uninstall 0.4.1 before installing it.
 A local `fdroid build` of the AGP 9.5.2 / Gradle 9.9.2 line passed
 ([docs/fdroid-verification.md](../docs/fdroid-verification.md)), but that
 measurement predates the Maven Central dependency described below, so it is not
 a hash for this tree.
 
-Unreleased, after 0.4.1: the clipboard relay activity, its debug seeding
-fixtures and the installer's `xclip`/`wl-paste` shims are removed, and the
-"Open freebuff" terminal page replaces them. Image paste now happens through
-that page's Paste button.
+0.5.0 replaced the clipboard relay: the relay activity, its debug seeding
+fixtures and the installer's `xclip`/`wl-paste` shims are gone, and the "Open
+freebuff" terminal page took over. Image paste now happens through that page's
+Paste button.
 
 ## What it does
 
