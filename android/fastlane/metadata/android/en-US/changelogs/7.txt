@@ -1,0 +1,4 @@
+Paste images from the Android clipboard with Ctrl+V. Freebuff's Linux paste
+path now finds xclip and wl-paste shims in Termux; they ask this app to take
+focus for a moment and copy the current clip. Text paste keeps working, clips
+marked sensitive are refused, and the exchange is deleted after each read.
