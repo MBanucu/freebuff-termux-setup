@@ -5,7 +5,7 @@ the only shape an F-Droid listing can take: a small app that
 detects Termux, explains the download, asks for consent, and hands one command
 to Termux through `RUN_COMMAND`.
 
-**Status: builds and runs; 0.4.0 is the current app version.** CI compiles the
+**Status: builds and runs; 0.4.1 is the current app version.** CI compiles the
 APK and the test APK; the instrumentation test has run on an aarch64 device
 against a real Termux, and the screenshots in `fastlane/` come from that run.
 Post-merge CI also runs the Overview/Setup/menu, consent, About-version, check
@@ -77,7 +77,7 @@ a hash for this tree.
 - Sends this to Termux, only after consent:
 
   ```bash
-  curl -fsSL https://mbanucu.github.io/freebuff-native-termux/install.sh | bash
+  curl -fsSL https://mbanucu.github.io/freebuff-termux-setup/install.sh | bash
   pkg install -y freebuff-native
   freebuff-native --download
   ```

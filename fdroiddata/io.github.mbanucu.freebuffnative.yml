@@ -2,9 +2,9 @@ Categories:
   - Development
 License: GPL-3.0-or-later
 AuthorName: Michael Banucu
-SourceCode: https://github.com/MBanucu/freebuff-native-termux
-IssueTracker: https://github.com/MBanucu/freebuff-native-termux/issues
-Changelog: https://github.com/MBanucu/freebuff-native-termux/releases
+SourceCode: https://github.com/MBanucu/freebuff-termux-setup
+IssueTracker: https://github.com/MBanucu/freebuff-termux-setup/issues
+Changelog: https://github.com/MBanucu/freebuff-termux-setup/releases
 
 AutoName: freebuff-termux-setup
 Description: |-
@@ -37,11 +37,11 @@ Description: |-
   performed by Termux.
 
   The package source, installer, shim and issue notes are at
-  https://github.com/MBanucu/freebuff-native-termux (GPL-3.0-or-later).
+  https://github.com/MBanucu/freebuff-termux-setup (GPL-3.0-or-later).
   freebuff itself is Apache-2.0 and is not redistributed here.
 
 RepoType: git
-Repo: https://github.com/MBanucu/freebuff-native-termux.git
+Repo: https://github.com/MBanucu/freebuff-termux-setup.git
 
 Builds:
   - versionName: 0.1.0
@@ -107,6 +107,15 @@ Builds:
     output: app/build/outputs/apk/release/*.apk
     prebuild: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
 
+  - versionName: 0.4.1
+    versionCode: 8
+    commit: da4543671fb74c5af63ab0b9ab2990ddd34200bc
+    subdir: android
+    gradle:
+      - yes
+    output: app/build/outputs/apk/release/*.apk
+    prebuild: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
+
 MaintainerNotes: |-
   This repository ships two artefacts: the Termux package (tags `v*`, e.g.
   v1.1.0) and this app (tags `android-v*`). Version checks are manual on
@@ -136,5 +145,5 @@ MaintainerNotes: |-
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 0.4.0
-CurrentVersionCode: 7
+CurrentVersion: 0.4.1
+CurrentVersionCode: 8

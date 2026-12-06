@@ -35,7 +35,7 @@ jobs:
     env:
       # One value for the source line the freebuff-repo package ships and for
       # the index this job checks before deploying.
-      FREEBUFF_REPO_URL: https://mbanucu.github.io/freebuff-native-termux/
+      FREEBUFF_REPO_URL: https://mbanucu.github.io/freebuff-termux-setup/
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
