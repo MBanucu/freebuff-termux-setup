@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only fixtures for the clipboard relay test.  Never part of a release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".ClipboardSeedActivity"
+            android:exported="true"
+            android:label="Seed clipboard"
+            android:theme="@style/AppTheme" />
+        <provider
+            android:name=".SeedImageProvider"
+            android:authorities="io.github.mbanucu.freebuffnative.seedimages"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

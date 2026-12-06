@@ -8,7 +8,7 @@ upstream binary, on the Android kernel, with no proot and no ptrace.
 | path | what it is |
 | --- | --- |
 | `freebuff-native-termux.sh` | the installer entry point: arguments, paths, main flow |
-| `lib/` | the installer's modules, one per concern: `common`, `termux`, `glibc`, `config`, `release`, `shim`, `wrapper` |
+| `lib/` | the installer's modules, one per concern: `common`, `termux`, `glibc`, `config`, `release`, `shim`, `clipboard`, `wrapper` |
 | `shim/freebuff-spawn-shim.c` | the `LD_PRELOAD` object that repairs freebuff's broker re-exec (upstream #1688) |
 | `packaging/termux/build-deb.sh` | builds the Termux `.deb` (installer + prebuilt shim, no 136 MB payload) |
 | `packaging/termux/templates/` | control file, maintainer scripts and launcher, rendered by the builder |
@@ -18,6 +18,7 @@ upstream binary, on the Android kernel, with no proot and no ptrace.
 | `ci/emulator-e2e.sh` | hosted x86_64 emulator e2e: Termux, the package, the app and its instrumentation tests |
 | `tools/termux-build.sh` | first-run Android build on Termux: resolves the SDK, points AGP at the bionic aapt2, runs the wrapper |
 | `docs/termux-build.md` | Termux build notes, toolchain decision and configuration-cache measurements |
+| `docs/clipboard.md` | the xclip/wl-paste bridge: why Termux needs it, the relay's auth model and the measured probe timings |
 | `test/installer-test.sh` | the installer test runner; cases live in `test/installer/` |
 | `test/host-runtime-test.sh` | the x86_64 host proof: real release archive, published glibc index, closure, extracted loader and `freebuff --version` |
 | `test/shim-test.sh` | behavioural tests for the shim, with two small C fixtures in `test/shim/` |
@@ -36,7 +37,7 @@ upstream binary, on the Android kernel, with no proot and no ptrace.
 
 ## Android setup app
 
-The F-Droid companion app, `freebuff-termux-setup` (0.3.3), lives in `android/`. It
+The F-Droid companion app, `freebuff-termux-setup` (0.4.0), lives in `android/`. It
 draws the shared framework's Overview, Setup, Tools, Help and About destinations
 behind a hamburger menu; Setup holds the maintenance actions and the full
 readiness card, Tools holds diagnostics, and About plus the menu footer show the
@@ -359,6 +360,23 @@ aarch64, and the release gate are unchanged.
 - It is a workaround pinned to the current broker spawn. The upstream fix —
   resolving the bundle independently of `process.execPath` — remains the real
   one.
+
+## Clipboard and image paste
+
+Freebuff's Linux paste path calls `xclip`, `xsel` and `wl-paste`. Termux has
+none of them, and a child process cannot read Android's clipboard either: since
+Android 10 only the focused app may. Text pastes delivered by the terminal
+itself keep working; the bridge supplies the OS-clipboard read, which is what
+images need.
+
+The installer puts `xclip` and `wl-paste` shims in
+`$PREFIX/lib/freebuff-native/clipboard/bin` and the wrapper puts them first on
+`PATH`. They ask the setup app to take focus for a moment and copy the current
+clip into a private cache. The app verifies the caller with a one-shot request
+file carrying a 128-bit token, refuses clips marked sensitive, and never writes
+the clipboard. [docs/clipboard.md](docs/clipboard.md) has the auth model, the
+failure modes and the measured cold-start numbers behind Freebuff's one-second
+and five-second probe budgets.
 
 ## Caveats
 

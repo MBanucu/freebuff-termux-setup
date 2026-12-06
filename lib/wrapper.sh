@@ -25,6 +25,11 @@ unset LD_PRELOAD
 export FREEBUFF_NATIVE_LOADER="$loader"
 export FREEBUFF_NATIVE_LIBDIR="$GLIBC_DIR/lib"
 export FREEBUFF_NATIVE_BINARY="\$HOME/.config/manicode/freebuff"
+# Android clipboard bridge.  freebuff's Linux paste path calls xclip or
+# wl-paste; these shims relay the clip through the setup companion app and fail
+# quickly when it is not installed.  Put them first so the desktop tools (which
+# would need an X or Wayland display Termux does not have) cannot shadow them.
+export PATH="$CLIPBOARD_BIN:\$PATH"
 # Upstream issue #1688: freebuff re-execs itself for its terminal-command broker
 # with process.execPath, which is the loader here, so that child dies before it
 # writes its result file.  The shim rewrites that one exec through the loader and
