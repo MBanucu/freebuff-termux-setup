@@ -69,6 +69,11 @@ A local `fdroid build` of the AGP 9.5.2 / Gradle 9.9.2 line passed
 measurement predates the Maven Central dependency described below, so it is not
 a hash for this tree.
 
+Unreleased, after 0.4.1: the clipboard relay activity, its debug seeding
+fixtures and the installer's `xclip`/`wl-paste` shims are removed, and the
+"Open freebuff" terminal page replaces them. Image paste now happens through
+that page's Paste button.
+
 ## What it does
 
 - Runs the shared `termux-setup-framework` navigation shell: a hamburger menu
@@ -91,6 +96,16 @@ a hash for this tree.
   freebuff-native --download
   ```
 
+- "Open freebuff" starts the Freebuff TUI in Termux and shows it in this app's
+  accessible terminal: the terminal grid and two rows of extra keys (Esc, slash,
+  Paste, Home, the arrows, End, Page Up/Down, Tab, Ctrl, Alt, Copy and the
+  keyboard control). Ctrl and Alt arm for exactly the next key, whether it comes
+  from the grid or the keyboard, so Ctrl then c is the interrupt. Typing and
+  pasting go back over a loopback socket; a second socket resizes the PTY when
+  the keyboard opens or the device rotates. The paste button saves a clipboard
+  image to `Download/freebuff` (or the app's shared files on Android 7-9) and
+  pastes its path, which is how Freebuff attaches it. The old clipboard relay
+  activity and its Termux shims are gone.
 - Reports the result of `freebuff-native --check` as one merged Result card
   with the parsed status. A check whose capture is only the sanitized `SETUP_*`
   contract has no raw terminal or copy action; output that adds information
@@ -108,8 +123,8 @@ a hash for this tree.
   contacted and nothing leaves the device.
 - No background services, no accounts, no analytics, no ads. The download is
   performed by Termux.
-- No pretending to be a terminal: the real work happens in Termux, where the
-  user can see it.
+- No pretending to be Termux: the TUI really runs in Termux, and the app's
+  terminal only carries keys and output for it.
 
 ## Build
 
@@ -130,23 +145,27 @@ cd android
 ```
 
 The results are `app-debug.apk` and `app-debug-androidTest.apk`. The shipped app
-has two direct runtime dependencies, both pinned in
-`gradle/libs.versions.toml`; the framework brings the Termux integration
-transitively:
+has four direct runtime dependencies, all pinned in
+`gradle/libs.versions.toml`:
 
 | module | version | purpose |
 | --- | --- | --- |
 | `io.github.mbanucu:termux-setup-framework` | `0.3.4` | the `SetupAgent` recipe contract, the Overview/Setup/Tools/Help/About navigation shell, the day/night palette, the About version and support block, grouped contextual help, the consent/run/result/uninstall screens, the Termux preflight and transport, the diagnostics dialog, the merged status-only check Result card, and the centred 600dp content column with the drawer menu |
-| `io.github.mbanucu:android-accessible-terminal` | `0.3.4` | the read-only result terminal: scrollback, selection copy, accessibility rows, drag-to-scroll history, no IME |
+| `io.github.mbanucu:android-accessible-terminal` | `0.6.3` | the terminal view: the live grid and the read-only result pane, selection copy, accessibility rows, drag-to-scroll history, and `TerminalWithExtraKeys`, the terminal and its two-row grid as the page this app shows |
+| `io.github.mbanucu:termux-run-command` | `0.1.0` | the RUN_COMMAND intent builder the terminal page starts Freebuff with |
+| `io.github.mbanucu:termux-result` | `0.1.0` | the result contract the RUN_COMMAND module is built on |
 
-The framework pins and brings `io.github.mbanucu:termux-run-command` and
-`io.github.mbanucu:termux-result` (`0.1.0`, MIT), extracted from
+The two Termux modules (`0.1.0`, MIT) are extracted from
 [MBanucu/termux-adb-bridge](https://github.com/MBanucu/termux-adb-bridge)
-v0.1.0. The terminal view is from
+v0.1.0; the framework uses them too. The terminal view is from
 [MBanucu/android-accessible-terminal](https://github.com/MBanucu/android-accessible-terminal)
 and is GPL-3.0-or-later; the setup framework is from
 [MBanucu/termux-setup-framework](https://github.com/MBanucu/termux-setup-framework)
-and is GPL-3.0-or-later. All are published on Maven Central. Everything else is
+and is GPL-3.0-or-later. All are published on Maven Central. The terminal font, the DejaVu Sans Mono shipped as
+`assets/terminal-mono.ttf`, comes from the `android-accessible-terminal` AAR
+(0.6.3) instead of a copy in this app, so the page gets the library's default
+cell height and the same band above the grid as the sample; DejaVu is under the
+[DejaVu fonts license](https://dejavu-fonts.github.io/License.html). Everything else is
 test-only: JUnit and the AndroidX test runner and UI Automator never enter the
 app. See `../docs/termux-build.md` for the toolchain decision and
 configuration-cache measurements.
@@ -206,6 +225,11 @@ and only falls back to `UiDevice.pressBack()` when no recording is active; the
 in-app buttons, consent page and assertions stay in UiAutomator.
 `--screenshots` remains the compatibility flag for refreshing the fastlane
 images; the frames are the run's primary post-run artifact.
+
+The recorder is not part of this suite: it is the published `screenstream`
+library with its `screenstream-client`, so any other e2e test can be recorded the
+same way — start a recording, drive the app with adb or UiAutomator, stop it —
+and the MP4, frame index and UI events stay as evidence in that run's directory.
 
 ### Emulator coverage
 

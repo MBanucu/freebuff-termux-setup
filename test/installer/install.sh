@@ -8,17 +8,9 @@ out=$(run_installer 2>&1)
 expect_status 0 $? 'install exits 0'
 expect_contains "$out" 'wrapper installed' 'wrapper written'
 expect_contains "$out" 'spawn shim built' 'spawn shim built'
-expect_contains "$out" 'clipboard shims installed' 'clipboard shims installed'
 
-clipboard_bin=$PREFIX_DIR/lib/freebuff-native/clipboard/bin
-[[ -x $clipboard_bin/xclip ]]
-expect_status 0 $? 'xclip shim exists and is executable'
-[[ -x $clipboard_bin/wl-paste ]]
-expect_status 0 $? 'wl-paste shim exists and is executable'
-expect_contains "$(cat "$clipboard_bin/xclip")" 'freebuff-clipboard://relay' \
-    'xclip shim opens the relay URI'
-expect_contains "$(cat "$clipboard_bin/xclip")" 'termux-open' \
-    'xclip shim reaches the relay through termux-open'
+[[ ! -e $PREFIX_DIR/lib/freebuff-native/clipboard ]]
+expect_status 0 $? 'the removed clipboard bridge installs nothing'
 
 [[ -f $PREFIX_DIR/bin/freebuff ]]
 expect_status 0 $? 'wrapper exists'
@@ -46,9 +38,8 @@ expect_contains "$(cat "$PREFIX_DIR/bin/freebuff")" \
     'wrapper points code search at the local ripgrep'
 expect_contains "$(cat "$PREFIX_DIR/bin/freebuff")" 'head -c 4' \
     'wrapper refuses to preload a non-ELF shim'
-expect_contains "$(cat "$PREFIX_DIR/bin/freebuff")" \
-    "export PATH=\"$clipboard_bin:\$PATH\"" \
-    'wrapper puts the clipboard shims first on PATH'
+[[ $(cat "$PREFIX_DIR/bin/freebuff") != *clipboard* ]]
+expect_status 0 $? 'wrapper no longer mentions the clipboard bridge'
 
 out=$(env HOME="$HOME_DIR" "$PREFIX_DIR/bin/freebuff" --version 2>&1)
 expect_status 0 $? 'wrapper runs'
@@ -61,7 +52,6 @@ begin 'second run changes nothing'
 out=$(run_installer 2>&1)
 expect_status 0 $? 'second run exits 0'
 expect_contains "$out" 'spawn shim present' 'shim recognised as current'
-expect_contains "$out" 'clipboard shims up to date' 'clipboard shims recognised as current'
 expect_contains "$out" 'wrapper up to date' 'wrapper recognised as current'
 expect_contains "$out" '0 change(s) applied' 'no changes applied'
 
@@ -201,37 +191,4 @@ rm -f "$HOME_DIR/.config/manicode/rg"
 out=$(run_installer --check 2>&1)
 expect_status 1 $? '--check fails without ripgrep'
 expect_contains "$out" 'missing: ripgrep' '--check names the missing ripgrep'
-
-begin 'clipboard shim repair'
-new_fake_termux q
-run_installer >/dev/null 2>&1
-clipboard_bin=$PREFIX_DIR/lib/freebuff-native/clipboard/bin
-
-rm -f "$clipboard_bin/wl-paste"
-out=$(run_installer --check 2>&1)
-expect_status 1 $? '--check fails when a clipboard shim is missing'
-expect_contains "$out" 'missing: clipboard wl-paste shim' '--check names the missing shim'
-[[ ! -e $clipboard_bin/wl-paste ]]
-expect_status 0 $? '--check does not repair the shim'
-
-out=$(run_installer --dry-run 2>&1)
-expect_status 0 $? '--dry-run exits 0 with a missing clipboard shim'
-expect_contains "$out" 'would install the clipboard shims' '--dry-run announces the shims'
-[[ ! -e $clipboard_bin/wl-paste ]]
-expect_status 0 $? '--dry-run does not install the shim'
-
-out=$(run_installer 2>&1)
-expect_status 0 $? 'install restores the clipboard shim'
-expect_contains "$out" 'clipboard shims installed' 'the restored shims are reported'
-[[ -x $clipboard_bin/wl-paste ]]
-expect_status 0 $? 'the restored shim is executable'
-
-printf '# stale edit\n' >>"$clipboard_bin/xclip"
-out=$(run_installer --check 2>&1)
-expect_status 1 $? '--check fails when a clipboard shim is stale'
-expect_contains "$out" 'clipboard xclip shim out of date' '--check reports the stale shim'
-run_installer --check >/dev/null 2>&1
-expect_status 1 $? 'the stale shim is still not repaired by --check'
-grep -q '# stale edit' "$clipboard_bin/xclip"
-expect_status 0 $? '--check leaves the stale shim in place'
 

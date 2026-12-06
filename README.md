@@ -8,7 +8,7 @@ upstream binary, on the Android kernel, with no proot and no ptrace.
 | path | what it is |
 | --- | --- |
 | `freebuff-native-termux.sh` | the installer entry point: arguments, paths, main flow |
-| `lib/` | the installer's modules, one per concern: `common`, `termux`, `glibc`, `config`, `release`, `shim`, `clipboard`, `wrapper` |
+| `lib/` | the installer's modules, one per concern: `common`, `termux`, `glibc`, `config`, `release`, `shim`, `wrapper` |
 | `shim/freebuff-spawn-shim.c` | the `LD_PRELOAD` object that repairs freebuff's broker re-exec (upstream #1688) |
 | `packaging/termux/build-deb.sh` | builds the Termux `.deb` (installer + prebuilt shim, no 136 MB payload) |
 | `packaging/termux/templates/` | control file, maintainer scripts and launcher, rendered by the builder |
@@ -18,7 +18,6 @@ upstream binary, on the Android kernel, with no proot and no ptrace.
 | `ci/emulator-e2e.sh` | hosted x86_64 emulator e2e: Termux, the package, the app and its instrumentation tests |
 | `tools/termux-build.sh` | first-run Android build on Termux: resolves the SDK, points AGP at the bionic aapt2, runs the wrapper |
 | `docs/termux-build.md` | Termux build notes, toolchain decision and configuration-cache measurements |
-| `docs/clipboard.md` | the xclip/wl-paste bridge: why Termux needs it, the relay's auth model and the measured probe timings |
 | `test/installer-test.sh` | the installer test runner; cases live in `test/installer/` |
 | `test/host-runtime-test.sh` | the x86_64 host proof: real release archive, published glibc index, closure, extracted loader and `freebuff --version` |
 | `test/shim-test.sh` | behavioural tests for the shim, with two small C fixtures in `test/shim/` |
@@ -41,7 +40,9 @@ The F-Droid companion app, `freebuff-termux-setup` (0.4.1), lives in `android/`.
 draws the shared framework's Overview, Setup, Tools, Help and About destinations
 behind a hamburger menu; Setup holds the maintenance actions and the full
 readiness card, Tools holds diagnostics, and About plus the menu footer show the
-packaged app version. On Termux, build it with:
+packaged app version. Its "Open freebuff" action runs the TUI in the app's own
+accessible terminal, with footer keys, a Paste button and screen-reader rows,
+while the program keeps running in Termux. On Termux, build it with:
 
 ```bash
 tools/termux-build.sh assembleDebug assembleDebugAndroidTest
@@ -361,22 +362,22 @@ aarch64, and the release gate are unchanged.
   resolving the bundle independently of `process.execPath` — remains the real
   one.
 
-## Clipboard and image paste
+## The Android terminal
 
-Freebuff's Linux paste path calls `xclip`, `xsel` and `wl-paste`. Termux has
-none of them, and a child process cannot read Android's clipboard either: since
-Android 10 only the focused app may. Text pastes delivered by the terminal
-itself keep working; the bridge supplies the OS-clipboard read, which is what
-images need.
+The setup app's "Open freebuff" action starts the TUI in Termux and shows it in
+the app's accessible terminal. The program still runs in Termux - the installer,
+the glibc loader and the spawn shim are unchanged - but the app draws the grid,
+so the keyboard, the Esc/Tab/Ctrl+C/arrow/Page keys in the footer and the
+screen-reader rows all work while the session continues. The terminal is resized
+when the keyboard opens or the phone rotates, via a second loopback socket that
+runs `stty` on `script`'s pseudo terminal.
 
-The installer puts `xclip` and `wl-paste` shims in
-`$PREFIX/lib/freebuff-native/clipboard/bin` and the wrapper puts them first on
-`PATH`. They ask the setup app to take focus for a moment and copy the current
-clip into a private cache. The app verifies the caller with a one-shot request
-file carrying a 128-bit token, refuses clips marked sensitive, and never writes
-the clipboard. [docs/clipboard.md](docs/clipboard.md) has the auth model, the
-failure modes and the measured cold-start numbers behind Freebuff's one-second
-and five-second probe budgets.
+Paste is the terminal's own button. Text goes to the program as typed input. An
+image is saved as a file first and its path is pasted, which is how Freebuff
+attaches a screenshot: from Android 10 the file goes to `Download/freebuff`,
+on older releases to the app's shared files directory. Freebuff's Linux
+`xclip`/`wl-paste` probes are no longer shimmed: Termux has neither tool, so a
+paste in the TUI takes the terminal path above.
 
 ## Caveats
 

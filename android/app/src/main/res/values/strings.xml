@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">freebuff-termux-setup</string>
-    <string name="clipboard_relay_label">Clipboard relay</string>
+
+    <!-- The app's one host action, shown on Overview and under "App actions". -->
+    <string name="action_open_freebuff">Open freebuff</string>
+    <string name="action_open_freebuff_description">Run the Freebuff TUI in this app\'s accessible terminal</string>
+
+    <!-- The terminal page. Its key grid comes from android-accessible-terminal. -->
+    <string name="terminal_title">freebuff</string>
+    <string name="terminal_exited">freebuff exited</string>
+    <string name="terminal_paste_empty">The clipboard is empty</string>
+    <string name="terminal_start_failed_title">Termux refused the command</string>
+    <string name="terminal_start_failed_message">Freebuff could not start in Termux: %1$s\n\nTermux only accepts commands from other apps when allow-external-apps=true is set in ~/.termux/termux.properties. Add it, run termux-reload-settings, and try again.</string>
+
+    <string name="key_paste_description">Paste text or an image path</string>
+    <string name="key_copy_description">Copy the screen</string>
+    <string name="key_keyboard_description">Show or hide the keyboard</string>
 </resources>

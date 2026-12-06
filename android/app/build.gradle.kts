@@ -44,12 +44,12 @@ android {
         buildConfig = false
     }
 
-    // The shipped app depends only on the shared setup framework and the
-    // native accessible terminal view it draws with.  The framework brings
-    // the Termux RUN_COMMAND integration transitively.  No AndroidX in the
-    // APK, no analytics.  INTERNET is only for the framework's loopback output
-    // socket; nothing leaves the device.  Everything below is either one of
-    // those libraries or test-only and never enters the APK.
+    // The shipped app depends only on the shared setup framework, the native
+    // accessible terminal view it draws with, and the Termux RUN_COMMAND
+    // integration its terminal page starts the TUI with.  No AndroidX in the
+    // APK, no analytics.  INTERNET is only for the loopback output sockets;
+    // nothing leaves the device.  Everything below is either one of those
+    // libraries or test-only and never enters the APK.
     lint {
         abortOnError = true
         warningsAsErrors = false
@@ -59,6 +59,8 @@ android {
 dependencies {
     implementation(libs.android.accessible.terminal)
     implementation(libs.termux.setup.framework)
+    implementation(libs.termux.run.command)
+    implementation(libs.termux.result)
 
     // Device-free recipe validation; never packaged.
     testImplementation(libs.junit)

@@ -1,11 +1,11 @@
 package io.github.mbanucu.freebuffnative;
 
-import android.os.Bundle;
-
-import java.io.File;
+import java.util.Collections;
+import java.util.List;
 
 import io.github.mbanucu.termux.setup.SetupActivity;
 import io.github.mbanucu.termux.setup.SetupAgent;
+import io.github.mbanucu.termux.setup.SetupHostAction;
 
 /**
  * The launcher activity.
@@ -13,33 +13,36 @@ import io.github.mbanucu.termux.setup.SetupAgent;
  * <p>The shared setup framework owns the navigation shell with its Overview,
  * Setup, Tools, Help and About destinations, the About/version block, the
  * contextual help, and the consent, run, result and uninstall screens, the
- * Termux preflight and the RUN_COMMAND transport. This app only supplies its
- * branding (label, icon and theme) and the Freebuff recipe in
- * {@link FreebuffAgent}.
+ * Termux preflight and the RUN_COMMAND transport. This app supplies its
+ * branding, the Freebuff recipe in {@link FreebuffAgent}, and the one host
+ * action the framework cannot know about: opening the Freebuff TUI in this
+ * app's accessible terminal.
  */
 public final class MainActivity extends SetupActivity {
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        // Create the clipboard exchange directory while the app is in the
-        // foreground, so it is owned by this app.  The Termux shim writes a
-        // one-shot request into it before opening ClipboardRelayActivity; a
-        // directory created by Termux instead would not belong to this app.
-        prepareClipboardDirectory();
-    }
-
-    private void prepareClipboardDirectory() {
-        File[] dirs = getExternalMediaDirs();
-        if (dirs == null || dirs.length == 0 || dirs[0] == null) {
-            return;
-        }
-        //noinspection ResultOfMethodCallIgnored
-        new File(dirs[0], ClipboardRelayActivity.DIRECTORY).mkdirs();
-    }
+    /** Stable id for the host action; the framework compares it exactly. */
+    private static final String HOST_ACTION_OPEN_FREEBUFF = "open_freebuff";
 
     @Override
     protected SetupAgent agent() {
         return new FreebuffAgent();
+    }
+
+    /**
+     * Adds "Open freebuff" to Overview and the menu's "App actions".
+     *
+     * <p>The framework's own open action only brings Termux to the front. The
+     * TUI is much easier to use with this app's terminal: hardware-style keys in
+     * the footer, a Paste button that also handles screenshots, and the
+     * terminal's accessibility rows, while the program itself keeps running in
+     * Termux.
+     */
+    @Override
+    protected List<SetupHostAction> hostActions() {
+        return Collections.singletonList(SetupHostAction.of(
+                HOST_ACTION_OPEN_FREEBUFF,
+                getString(R.string.action_open_freebuff),
+                getString(R.string.action_open_freebuff_description),
+                () -> startActivity(TerminalActivity.intent(this, FreebuffAgent.OPEN_COMMAND))));
     }
 }

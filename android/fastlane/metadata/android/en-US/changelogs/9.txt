@@ -1,0 +1,4 @@
+Freebuff now runs in the app's accessible terminal: the TUI draws in the app,
+with the extra-keys grid, and Paste saves a clipboard image as a file Termux
+can open. The clipboard bridge is gone, so install results no longer pass
+through it.

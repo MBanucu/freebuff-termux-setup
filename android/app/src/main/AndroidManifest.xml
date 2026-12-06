@@ -6,7 +6,7 @@
   downloaded, asks for consent, and hands a single command to Termux through
   RUN_COMMAND.  The only permission it asks the user for is Termux's own
   RUN_COMMAND permission; it also holds INTERNET so a loopback socket can carry
-  the command's output back to the page while it runs.
+  a running command's output back to the page while it runs.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -41,29 +41,16 @@
         </activity>
 
         <!--
-          Clipboard relay for Termux. It is started by Termux's termux-open
-          command (an implicit ACTION_VIEW on a freebuff-clipboard:// URI), takes
-          focus for a moment, copies the current clip into this app's media
-          directory and finishes. The activity checks the launching uid when
-          Android provides it, and otherwise requires the one-shot request file
-          the installer's shim writes into this app's media directory. The
-          request carries a 128-bit token and must be fresh, so a stale or
-          guessed request cannot read the clipboard. See lib/clipboard.sh for
-          the Termux half of the bridge.
+          The Freebuff TUI. The program runs in Termux; this activity is the
+          keyboard, the accessible terminal and the loopback socket it streams
+          through. It is not exported: only the app's own "Open freebuff" action
+          starts it, and adjustResize keeps the grid above the keyboard.
         -->
         <activity
-            android:name=".ClipboardRelayActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/clipboard_relay_label"
-            android:noHistory="true"
-            android:taskAffinity="com.termux"
-            android:theme="@style/ClipboardRelayTheme">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="freebuff-clipboard" />
-            </intent-filter>
-        </activity>
+            android:name=".TerminalActivity"
+            android:exported="false"
+            android:label="@string/terminal_title"
+            android:theme="@style/TerminalTheme"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
     </application>
 </manifest>
