@@ -55,6 +55,15 @@ and [47188915670](https://github.com/MBanucu/freebuff-native-termux/actions/runs
 The 0.3.3 release is published; the recipe's `Builds` entry names the
 release-preparation squash `7ff1e11efad2de21b5b0da344a3387446e18cb26`, and the
 tag commit only repoints that entry.
+The 0.4.0 app added the clipboard bridge and was tagged `android-v0.4.0`; it is
+superseded because its setup command used the retired Pages URL. The 0.4.1 app
+fixes that URL and was tagged `android-v0.4.1` at
+`d25288c22d8e1fe01553820dd45b08dc1a586265`; the signed APK
+`freebuff-termux-setup-0.4.1.apk` has SHA-256
+`c1164e4a685d84611ebfac13d9b591ea49d9ed1fa1c7e76531cd635e0cd273b7`, and the
+`android` and `test` gates are green in runs
+[47639850161](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47639850161)
+and [47639850207](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47639850207).
 A local `fdroid build` of the AGP 9.5.2 / Gradle 9.9.2 line passed
 ([docs/fdroid-verification.md](../docs/fdroid-verification.md)), but that
 measurement predates the Maven Central dependency described below, so it is not

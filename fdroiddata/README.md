@@ -2,10 +2,11 @@
 
 `io.github.mbanucu.freebuffnative.yml` is the metadata file for
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata), F-Droid's app repository.
-The 0.3.3 metadata is current. The 0.3.3 release is published: `android-v0.3.3`
-points at `3ff448206bcbc32516008a3268f7f3693823ab41`, while the recipe still
-names the release-preparation squash
-`7ff1e11efad2de21b5b0da344a3387446e18cb26`. The 0.2.0 submission,
+The 0.4.1 metadata is current. The 0.4.1 release is published: `android-v0.4.1`
+points at `d25288c22d8e1fe01553820dd45b08dc1a586265`, while the recipe names
+the release-preparation squash
+`f40109c2f228f693b76ef3523b4f07ae57521c80`. 0.4.0 and v1.3.0 used the retired
+Pages URL and are superseded. The 0.2.0 submission,
 [!60082](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60082), was closed
 by the maintainer under the three-month maintenance policy, so it is not being
 resubmitted.
@@ -72,9 +73,9 @@ this.
 
 ## State
 
-The 0.3.3 recipe is current. Its `Builds` entry names the release-preparation
-squash `7ff1e11efad2de21b5b0da344a3387446e18cb26`, which carries the 0.3.3 app
-tree. The tag commit `3ff448206bcbc32516008a3268f7f3693823ab41` only repoints
+The 0.4.1 recipe is current. Its `Builds` entry names the release-preparation
+squash `f40109c2f228f693b76ef3523b4f07ae57521c80`, which carries the 0.4.1 app
+tree. The tag commit `d25288c22d8e1fe01553820dd45b08dc1a586265` only repoints
 that build entry, so it does not change the app.
 
 The 0.3.2 release is published. `android-v0.3.2` points at
