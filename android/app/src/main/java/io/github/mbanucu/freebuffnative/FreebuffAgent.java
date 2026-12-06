@@ -22,7 +22,7 @@ import io.github.mbanucu.termux.setup.UninstallOption;
 public final class FreebuffAgent implements SetupAgent {
 
     /** Where the installer and the signed APT repository are published. */
-    private static final String REPOSITORY = "https://mbanucu.github.io/freebuff-native-termux";
+    private static final String REPOSITORY = "https://mbanucu.github.io/freebuff-termux-setup";
 
     static final String INSTALL_COMMAND =
             "curl -fsSL " + REPOSITORY + "/install.sh | bash"

@@ -2,14 +2,14 @@
 #
 # Add the freebuff-native APT repository to this Termux install.
 #
-#   curl -fsSL https://mbanucu.github.io/freebuff-native-termux/install.sh | bash
+#   curl -fsSL https://mbanucu.github.io/freebuff-termux-setup/install.sh | bash
 #
 # Prefer to read what runs first? Download freebuff-repo_all.deb and install it
 # with pkg; this script only does those two steps.
 
 set -euo pipefail
 
-REPO_URL=${FREEBUFF_REPO_URL:-https://mbanucu.github.io/freebuff-native-termux/}
+REPO_URL=${FREEBUFF_REPO_URL:-https://mbanucu.github.io/freebuff-termux-setup/}
 [[ $REPO_URL == */ ]] || REPO_URL=$REPO_URL/
 
 die() { printf '[x] %s\n' "$*" >&2; exit 1; }

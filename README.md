@@ -37,7 +37,7 @@ upstream binary, on the Android kernel, with no proot and no ptrace.
 
 ## Android setup app
 
-The F-Droid companion app, `freebuff-termux-setup` (0.4.0), lives in `android/`. It
+The F-Droid companion app, `freebuff-termux-setup` (0.4.1), lives in `android/`. It
 draws the shared framework's Overview, Setup, Tools, Help and About destinations
 behind a hamburger menu; Setup holds the maintenance actions and the full
 readiness card, Tools holds diagnostics, and About plus the menu footer show the
@@ -228,16 +228,16 @@ through `pkg`. The one-time setup installs `freebuff-repo`, which adds the
 source and its signing key:
 
 ```bash
-curl -fsSL https://mbanucu.github.io/freebuff-native-termux/install.sh | bash
+curl -fsSL https://mbanucu.github.io/freebuff-termux-setup/install.sh | bash
 pkg install freebuff-native
 freebuff-native --download      # first run: glibc + the release
 freebuff
 ```
 
 If you prefer to read the setup first, download
-[`freebuff-repo_all.deb`](https://mbanucu.github.io/freebuff-native-termux/freebuff-repo_all.deb)
+[`freebuff-repo_all.deb`](https://mbanucu.github.io/freebuff-termux-setup/freebuff-repo_all.deb)
 and run `pkg install ./freebuff-repo_all.deb`, then `pkg update`. The repository
-root is <https://mbanucu.github.io/freebuff-native-termux/>.
+root is <https://mbanucu.github.io/freebuff-termux-setup/>.
 
 ### Install from the `.deb`
 

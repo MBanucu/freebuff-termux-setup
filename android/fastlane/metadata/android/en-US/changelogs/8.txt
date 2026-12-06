@@ -1,0 +1,3 @@
+Fix setup after the repository rename: the install command now uses the
+current Pages site, so consent no longer sends Termux to a 404. Run setup
+again after updating. The clipboard bridge is unchanged.

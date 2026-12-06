@@ -23,7 +23,7 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 OUT=${1:-$ROOT/dist}
 PREFIX=${FREEBUFF_PKG_PREFIX:-/data/data/com.termux/files/usr}
 VERSION=${FREEBUFF_REPO_VERSION:-1.0.0}
-REPO_URL=${FREEBUFF_REPO_URL:-https://mbanucu.github.io/freebuff-native-termux/}
+REPO_URL=${FREEBUFF_REPO_URL:-https://mbanucu.github.io/freebuff-termux-setup/}
 KEY=$HERE/freebuff.gpg
 
 die() { printf '[x] %s\n' "$*" >&2; exit 1; }

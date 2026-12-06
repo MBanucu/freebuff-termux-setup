@@ -134,7 +134,7 @@ else
         pkg install -y curl
     fi
     echo "== APT installer fallback"
-    curl -fsSL https://mbanucu.github.io/freebuff-native-termux/install.sh | bash
+    curl -fsSL https://mbanucu.github.io/freebuff-termux-setup/install.sh | bash
     pkg install -y freebuff-native
 fi
 

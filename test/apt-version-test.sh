@@ -39,6 +39,12 @@ out=$(bash "$VERSION" tag 1.2.0 2>&1)
 expect_status 1 $? 'a tag without the v prefix is rejected'
 expect_contains "$out" 'does not start with v' 'the rejection is explained'
 
+begin 'published Pages URL'
+# GitHub Pages does not follow a project rename: the old path returns 404.
+# Keep every live link on the current site so setup and the APT source work.
+old=$(git -C "$HERE" grep -l 'https://mbanucu.github.io/freebuff-native-termux' -- . ':!test/apt-version-test.sh' 2>/dev/null || true)
+expect_eq '' "$old" 'no tracked file points at the retired Pages URL'
+
 begin 'dispatch version'
 out=$(bash "$VERSION" dispatch 1.2.0 2>&1)
 expect_status 0 $? 'a bare X.Y.Z is accepted'

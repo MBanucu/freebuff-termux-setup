@@ -295,7 +295,7 @@ check("MainActivity" not in recipe,
       "the recipe is independent of the activity")
 check("freebuff-native --download" in recipe,
       "setup uses the documented installer entry point")
-check("REPOSITORY = \"https://mbanucu.github.io/freebuff-native-termux\"" in recipe
+check("REPOSITORY = \"https://mbanucu.github.io/freebuff-termux-setup\"" in recipe
       and "\"/install.sh | bash\"" in recipe,
       "setup uses the published repository")
 check("about 540 MB" in recipe and "glibc runtime" in recipe
@@ -318,7 +318,7 @@ for path in sorted(JAVA.glob("*.java")):
 fdroid = read(ROOT / "fdroiddata" / "io.github.mbanucu.freebuffnative.yml")
 check(fdroid.strip() != "", "the fdroiddata metadata exists")
 for key in ("Categories:", "License: GPL-3.0-or-later", "SourceCode:", "RepoType: git",
-            "Repo: https://github.com/MBanucu/freebuff-native-termux.git",
+            "Repo: https://github.com/MBanucu/freebuff-termux-setup.git",
             "Builds:", "subdir: android", "AutoUpdateMode:",
             "UpdateCheckMode:", "MaintainerNotes:"):
     check(key in fdroid, "the metadata sets " + key.rstrip(":"))
