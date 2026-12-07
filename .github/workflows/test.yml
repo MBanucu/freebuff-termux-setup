@@ -54,8 +54,17 @@ jobs:
       - name: Tests
         run: bash test/installer-test.sh
 
+      # A shim suite that skips itself (no C compiler, a fixture that will not
+      # build) prints no summary and exits 0, which would make this gate green
+      # without having tested the shim at all.  The runner has gcc, so require
+      # the summary line.
       - name: Shim tests
-        run: bash test/shim-test.sh
+        run: |
+          bash test/shim-test.sh | tee "$RUNNER_TEMP/shim.out"
+          if ! grep -qE '^[0-9]+ passed, 0 failed$' "$RUNNER_TEMP/shim.out"; then
+            echo "::error::the shim suite skipped or had failures; it has to run on this runner"
+            exit 1
+          fi
 
       - name: Repository tests
         run: bash test/repo-test.sh
