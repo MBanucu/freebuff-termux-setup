@@ -11,8 +11,10 @@ import java.io.IOException;
  * <p>Termux keeps {@code allow-external-apps} in its private home, so only a
  * process running as Termux's UID can write it. Over adb that means
  * {@code run-as} (a debuggable Termux) or {@code su} (a rooted device); a plain
- * shell cannot. This class tries both, verifies the file, and restarts Termux so
- * it re-reads its properties, and reports what happened instead of pretending.
+ * shell cannot. When neither is available the setting is typed into a new Termux
+ * session instead, because Termux's terminal takes adb key events like a
+ * keyboard. Each route is verified and the outcome reported instead of
+ * pretended.
  */
 final class AdbRepair {
 
@@ -22,6 +24,20 @@ final class AdbRepair {
     private static final String ABSOLUTE =
             "/data/data/com.termux/" + RELATIVE;
     private static final String ALLOW = "allow-external-apps=true";
+
+    /**
+     * Written by Termux itself when the typed command ran to the end. The
+     * properties file cannot be read back, so this is how a typed command is
+     * proved to have run; it lives in Termux's own external directory, which adb
+     * can read without any storage permission.
+     */
+    private static final String WITNESS =
+            "/sdcard/Android/data/com.termux/files/.freebuff-allow-external-apps";
+
+    /** The same setting on one line, so a terminal can run it as typed. */
+    private static final String SETTING_COMMAND =
+            "echo " + ALLOW + " >> ~/.termux/termux.properties && termux-reload-settings"
+                    + " && echo ok > " + WITNESS;
 
     private AdbRepair() {
     }
@@ -45,11 +61,87 @@ final class AdbRepair {
         if ("0".equals(rootCheck.trim())) {
             return "Set with su (rooted device). " + restart(client);
         }
+        String typed = typeIntoTemux(client);
+        if (typed != null) {
+            return typed;
+        }
         return "adb connected, but this device cannot write Termux's private file.\n"
                 + "run-as: " + oneLine(runAs) + "\n"
                 + "su: " + oneLine(su) + "\n"
                 + "A debuggable Termux or root is required; the readiness page's "
                 + "Run in Termux command works on any device.";
+    }
+
+    /**
+     * Types the setting into a new Termux session, the last resort.
+     *
+     * <p>Termux's terminal takes key events from adb the way a hardware keyboard
+     * does, so the command runs exactly as if the user had typed it - with no
+     * root and no debuggable Termux. Termux is stopped first so the next start
+     * opens a session of its own: typing into a session that is already running
+     * a program would send the command to that program instead. A terminal that
+     * is still drawing swallows the first keystrokes, so the whole attempt is
+     * repeated until Termux writes the witness file the command ends with.
+     *
+     * @param client a connected ADB client
+     * @return what happened, or {@code null} when the typed command never ran
+     */
+    private static String typeIntoTemux(AdbClient client) throws IOException {
+        client.exec("rm -f " + WITNESS);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            client.exec("am force-stop " + TERMUX);
+            client.exec("am start -n " + TERMUX_ACTIVITY + " 2>&1");
+            if (!awaitTermux(client)) {
+                continue;
+            }
+            // Spaces travel as %s: input text would otherwise stop at the first one.
+            client.exec("input text '" + SETTING_COMMAND.replace(" ", "%s") + "'");
+            client.exec("input keyevent KEYCODE_ENTER");
+            if (awaitWitness(client)) {
+                return "Set in a new Termux session: the command was typed into the "
+                        + "terminal and Termux ran it. Commands can run now.";
+            }
+        }
+        return null;
+    }
+
+    /** Waits until Termux owns the input focus, for about four seconds. */
+    private static boolean awaitTermux(AdbClient client) throws IOException {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            String focus = client.exec("dumpsys window 2>/dev/null | grep -m1 mCurrentFocus");
+            if (focus.contains(TERMUX + "/")) {
+                return true;
+            }
+            if (!pause(200)) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Waits for the witness the typed command writes, for about three seconds. */
+    private static boolean awaitWitness(AdbClient client) throws IOException {
+        for (int attempt = 0; attempt < 15; attempt++) {
+            if ("ok".equals(client.exec("cat " + WITNESS + " 2>/dev/null").trim())) {
+                client.exec("rm -f " + WITNESS);
+                return true;
+            }
+            if (!pause(200)) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** @return {@code false} when the thread was interrupted while waiting */
+    private static boolean pause(long millis) {
+        try {
+            Thread.sleep(millis);
+            return true;
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     /** Restarts Termux so it reads the new properties. */
