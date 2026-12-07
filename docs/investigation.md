@@ -186,7 +186,9 @@ process (issue #135). A child it cannot read as ELF64 (a script, a FIFO, a
 directory, a truncated file) counts as bionic, which is the safe direction —
 Android's linker aborts on an unloadable `LD_PRELOAD`, so the wrong guess there
 is fatal — and that means a shebang naming a glibc interpreter directly is not
-detected. A bare name handed to `posix_spawnp` is resolved through `PATH`
+detected, and a script exec'd by a process without `termux-exec` still dies at
+that lookup whatever `LD_PRELOAD` the child is given. A bare name handed to
+`posix_spawnp` is resolved through `PATH`
 first, and for a bionic child the whole `LD_PRELOAD` is replaced rather than
 extended. Nothing else is intercepted, and the 136 MB binary is not touched.
 `CODEBUFF_RG_PATH` (above) covers ripgrep.

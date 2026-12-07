@@ -349,10 +349,14 @@ the other direction, so anything the shim cannot read as ELF64 — a script, a
 FIFO, a directory, a truncated file — is treated as bionic. Two consequences are
 worth knowing:
 
-- A script is never classified by its shebang. The interpreter the kernel runs
-  for `#!/usr/bin/env node` or `#!/bin/sh` is Termux's whenever it exists at
-  all, so `termux-exec` is what makes the line resolve; a shebang that names a
-  glibc interpreter directly is not detected and gets the bionic preload.
+- A script is never classified by its shebang, and is treated as bionic: on
+  Android the interpreter its `#!/usr/bin/env node` or `#!/bin/sh` line names is
+  only reachable through `termux-exec` carried by the process doing the exec, and
+  no `LD_PRELOAD` handed to the script child afterwards can change that. A
+  shebang naming a glibc interpreter directly is therefore not detected and gets
+  the bionic preload. The limit follows from the same mechanism: a script exec'd
+  by a process without `termux-exec` still dies at the kernel's shebang lookup,
+  which is #135 itself (`/usr/bin/env` does not exist on Android).
 - A bare program name handed to `posix_spawnp` is resolved through `PATH` before
   it is classified, so a glibc binary found that way keeps the shim. A name that
   cannot be resolved stays bionic.
