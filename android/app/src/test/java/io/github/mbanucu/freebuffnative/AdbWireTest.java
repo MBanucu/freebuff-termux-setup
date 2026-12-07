@@ -128,6 +128,14 @@ public final class AdbWireTest {
         assertEquals(bytesToHex(token), bytesToHex(Arrays.copyOfRange(digestInfo, 15, 35)));
     }
 
+    @Test
+    public void aSecondKeyRequestMeansThePromptWasDismissed() {
+        assertEquals(AdbClient.AuthStep.SIGNATURE, AdbClient.authStep(false, false));
+        assertEquals(AdbClient.AuthStep.PUBLIC_KEY, AdbClient.authStep(true, false));
+        // adbd only asks again after the prompt was dismissed or declined.
+        assertEquals(AdbClient.AuthStep.DECLINED, AdbClient.authStep(true, true));
+    }
+
     private static String bytesToHex(byte[] bytes) {
         StringBuilder out = new StringBuilder(bytes.length * 2);
         for (byte b : bytes) {

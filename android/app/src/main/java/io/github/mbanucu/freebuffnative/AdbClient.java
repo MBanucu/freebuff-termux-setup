@@ -52,6 +52,7 @@ final class AdbClient implements Closeable {
     private final OutputStream out;
     private final KeyPair key;
     private boolean sentSignature;
+    private boolean sentPublicKey;
     private int nextLocalId = 1;
 
     private AdbClient(Socket socket, KeyPair key)
@@ -88,19 +89,70 @@ final class AdbClient implements Closeable {
     private void handshake() throws IOException, java.security.GeneralSecurityException {
         send(A_CNXN, VERSION, MAX_DATA, "host::\u0000".getBytes(StandardCharsets.UTF_8));
         while (true) {
-            Packet packet = read();
+            Packet packet;
+            try {
+                packet = read();
+            } catch (EOFException closed) {
+                // adbd drops the connection instead of asking again when the
+                // prompt is dismissed; either way the key was not granted.
+                throw sentPublicKey ? new NotAuthorizedException() : closed;
+            }
             if (packet.command == A_CNXN) {
                 return;
             }
             if (packet.command != A_AUTH || packet.arg0 != AUTH_TOKEN) {
                 continue;
             }
-            if (!sentSignature) {
-                send(A_AUTH, AUTH_SIGNATURE, 0, sign(packet.data));
-                sentSignature = true;
-            } else {
-                send(A_AUTH, AUTH_RSA_PUBLIC, 0, AdbKey.publicKeyPayload(key));
+            switch (authStep(sentSignature, sentPublicKey)) {
+                case SIGNATURE:
+                    send(A_AUTH, AUTH_SIGNATURE, 0, sign(packet.data));
+                    sentSignature = true;
+                    break;
+                case PUBLIC_KEY:
+                    send(A_AUTH, AUTH_RSA_PUBLIC, 0, AdbKey.publicKeyPayload(key));
+                    sentPublicKey = true;
+                    break;
+                default:
+                    throw new NotAuthorizedException();
             }
+        }
+    }
+
+    /** What the client has left to answer when adbd asks for a key again. */
+    enum AuthStep {
+        /** Sign the token with the app's key. */
+        SIGNATURE,
+        /** Offer the public key so the device can prompt for it. */
+        PUBLIC_KEY,
+        /** adbd asked twice more, so the prompt was dismissed or declined. */
+        DECLINED
+    }
+
+    /**
+     * Chooses the answer to an {@code A_AUTH} token from what was sent already.
+     *
+     * <p>adbd asks once for a signature and once more for the public key; a
+     * third request means the user dismissed the prompt or pressed Cancel,
+     * because a pending prompt keeps adbd quiet.
+     *
+     * @param sentSignature whether the signature went out
+     * @param sentPublicKey whether the public key went out
+     * @return the step to run
+     */
+    static AuthStep authStep(boolean sentSignature, boolean sentPublicKey) {
+        if (!sentSignature) {
+            return AuthStep.SIGNATURE;
+        }
+        return sentPublicKey ? AuthStep.DECLINED : AuthStep.PUBLIC_KEY;
+    }
+
+    /**
+     * The device did not grant this key, so the authorisation prompt was
+     * dismissed or answered with Cancel.
+     */
+    static final class NotAuthorizedException extends IOException {
+        NotAuthorizedException() {
+            super("the device did not grant the adb key");
         }
     }
 

@@ -32,6 +32,12 @@ final class AdbReadiness {
     /** Long enough to read and accept the first authorisation prompt. */
     private static final int TIMEOUT_MILLIS = 120_000;
 
+    /** How often the window focus is checked while a prompt may be up. */
+    private static final int PROMPT_POLL_MILLIS = 400;
+
+    /** How long an approval needs to reach us once the dialog has closed. */
+    private static final int APPROVAL_GRACE_MILLIS = 2_500;
+
     private final Activity activity;
     private final Runnable refresh;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -39,6 +45,10 @@ final class AdbReadiness {
     private KeyPair key;
     private AdbClient client;
     private boolean busy;
+    // Set when the authorisation dialog closed without letting us in.
+    private volatile boolean declined;
+    private boolean watchingPrompt;
+    private boolean promptShown;
     // True once a connection to adbd succeeded and no later attempt failed.
     private boolean adbReachable;
     private SetupHostCheck.State state = SetupHostCheck.State.UNKNOWN;
@@ -135,6 +145,7 @@ final class AdbReadiness {
         }
         closeClient();
         publish(SetupHostCheck.State.UNKNOWN, activity.getString(R.string.adb_checking, PORT));
+        watchPrompt();
         new Thread(() -> {
             try {
                 key = AdbKey.load(activity);
@@ -148,6 +159,9 @@ final class AdbReadiness {
             } catch (Exception failed) {
                 closeClient();
                 adbReachable = false;
+                if (declined) {
+                    return;
+                }
                 finish(SetupHostCheck.State.ATTENTION, failure(failed), false);
             }
         }, "adb-check").start();
@@ -159,7 +173,59 @@ final class AdbReadiness {
                 + "\n\n" + identity.trim();
     }
 
+    /**
+     * Watches the authorisation dialog by its effect on the window focus.
+     *
+     * <p>adbd says nothing when “Allow USB debugging?” is dismissed: the
+     * socket stays open and silent, so waiting for a reply costs the whole
+     * timeout. The dialog is another activity, so our window loses focus while
+     * it is up and gets it back when it closes; an approval then arrives as a
+     * CNXN within a moment, while a dismissal leaves the socket quiet.
+     */
+    private void watchPrompt() {
+        declined = false;
+        promptShown = false;
+        watchingPrompt = true;
+        main.removeCallbacks(promptWatch);
+        main.postDelayed(promptWatch, PROMPT_POLL_MILLIS);
+    }
+
+    private final Runnable promptWatch = new Runnable() {
+        @Override
+        public void run() {
+            if (!watchingPrompt || !busy) {
+                watchingPrompt = false;
+                return;
+            }
+            if (!activity.hasWindowFocus()) {
+                promptShown = true;
+                main.postDelayed(this, PROMPT_POLL_MILLIS);
+                return;
+            }
+            if (!promptShown) {
+                main.postDelayed(this, PROMPT_POLL_MILLIS);
+                return;
+            }
+            watchingPrompt = false;
+            main.postDelayed(AdbReadiness.this::afterPromptClosed, APPROVAL_GRACE_MILLIS);
+        }
+    };
+
+    /** Runs once the dialog has closed; an approval has connected by then. */
+    private void afterPromptClosed() {
+        if (!busy || client != null) {
+            return;
+        }
+        declined = true;
+        closeClient();
+        finish(SetupHostCheck.State.ATTENTION,
+                activity.getString(R.string.adb_authorize_declined), false);
+    }
+
     private String failure(Exception failed) {
+        if (failed instanceof AdbClient.NotAuthorizedException) {
+            return activity.getString(R.string.adb_authorize_declined);
+        }
         if (failed instanceof java.net.SocketTimeoutException) {
             return activity.getString(R.string.adb_authorize_timeout, PORT);
         }
@@ -193,6 +259,9 @@ final class AdbReadiness {
             return;
         }
         publish(SetupHostCheck.State.UNKNOWN, activity.getString(R.string.adb_working));
+        if (client == null) {
+            watchPrompt();
+        }
         new Thread(() -> {
             try {
                 AdbClient session = client;
@@ -207,6 +276,9 @@ final class AdbReadiness {
             } catch (Exception failed) {
                 closeClient();
                 adbReachable = false;
+                if (declined) {
+                    return;
+                }
                 finish(SetupHostCheck.State.ATTENTION, failure(failed), true);
             }
         }, "adb-repair").start();

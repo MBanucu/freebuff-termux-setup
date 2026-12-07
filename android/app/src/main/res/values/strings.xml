@@ -21,6 +21,7 @@
     <string name="adb_grant_restart">Granting RUN_COMMAND restarts the app so it sees the permission.</string>
     <string name="adb_working">Running the repair…</string>
     <string name="adb_authorize_timeout">Timed out waiting for the device to authorise this app on port %1$d. Accept “Allow USB debugging?” on the phone, then press Connect adb again.</string>
+    <string name="adb_authorize_declined">Authorisation was not granted on the device. Press Connect adb and answer “Allow USB debugging?” with Allow.</string>
 
     <!-- The terminal page. Its key grid comes from android-accessible-terminal. -->
     <string name="terminal_title">freebuff</string>
