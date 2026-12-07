@@ -69,6 +69,11 @@ public final class SetupFlowTest {
                         By.res(FRAMEWORK + "setup_readiness")), 20_000));
         assertTrue("the Overview primary action is ready once the preflight grants RUN_COMMAND",
                 Navigation.waitForEnabled(device, FRAMEWORK + "setup_install", 20_000));
+        // The framework checks the agent by itself when the app opens, so wait
+        // for that result before any test reads the status or the actions: the
+        // primary action becomes Reinstall once it reports an installed agent.
+        assertTrue("the app checks the agent when it opens",
+                device.wait(Until.hasObject(By.text("Installed")), LONG));
         // The app is on screen, so the frame at this mark shows the state the
         // test starts from.  The host maps the test name to this device_ns.
         screenstream.markTest();
@@ -82,12 +87,12 @@ public final class SetupFlowTest {
         assertNotNull("the summary reports Termux ready",
                 device.findObject(By.text("Termux is ready")));
         assertNotNull("status card", device.findObject(By.text("AGENT STATUS")));
-        assertNotNull("no check has run yet",
-                device.findObject(By.text("Not checked yet.")));
+        assertNotNull("the automatic check reports the installed agent",
+                device.findObject(By.text("Installed")));
         UiObject2 install = Scrolling.find(device, By.res(FRAMEWORK + "setup_install"));
         assertNotNull("install is the Overview primary action", install);
-        assertEquals("the primary action names the recipe",
-                "Install freebuff", install.getText());
+        assertEquals("the primary action offers the update path once installed",
+                "Reinstall freebuff", install.getText());
         assertTrue("install is enabled", install.isEnabled());
         assertNotNull("Setup details",
                 Scrolling.find(device, By.text("Setup details")));
@@ -130,7 +135,7 @@ public final class SetupFlowTest {
         assertNotNull("diagnostics opens with the Freebuff recipe", diagnostics);
         assertTrue("diagnostics lists the recipe capabilities",
                 diagnostics.getText().contains(
-                        "Capabilities: Open agent, Data purge, Diagnostics"));
+                        "Capabilities: Data purge, Diagnostics"));
         Scrolling.click(device, By.text(Pattern.compile("(?i)close")));
         assertTrue("diagnostics closes", device.wait(Until.gone(
                 By.textContains("Recipe: freebuff (freebuff)")), SHORT));
@@ -219,9 +224,13 @@ public final class SetupFlowTest {
                 Scrolling.find(device, By.text("Installed")));
 
         Navigation.open(device, "setup_menu_overview", "Overview");
-        UiObject2 open = Scrolling.find(device, By.res(FRAMEWORK + "setup_open"));
-        assertNotNull("an installed agent makes Open the Overview primary action", open);
-        assertEquals("the primary action names the recipe", "Open freebuff", open.getText());
+        // The recipe declares no OPEN_AGENT capability: this app opens the TUI
+        // in its own terminal instead of just bringing Termux to the front, so
+        // the framework's open action is absent and the host action stands in.
+        assertNull("the framework open action is not offered without OPEN_AGENT",
+                device.findObject(By.res(FRAMEWORK + "setup_open")));
+        assertNotNull("the host action opens the TUI once the agent is installed",
+                Scrolling.find(device, By.text("Open freebuff")));
         assertNotNull("the Overview status reports the installed agent",
                 Scrolling.find(device, By.text("Installed")));
     }
@@ -266,7 +275,7 @@ public final class SetupFlowTest {
         assertNotNull("About labels the recipe as the agent",
                 Scrolling.find(device, By.text("AGENT")));
         assertEquals("About shows the Freebuff capabilities",
-                "Open agent, Data purge, Diagnostics",
+                "Data purge, Diagnostics",
                 aboutField("setup_about_capabilities"));
         assertNotNull("About can copy the support info",
                 Scrolling.find(device, By.desc("Copy support info")));
