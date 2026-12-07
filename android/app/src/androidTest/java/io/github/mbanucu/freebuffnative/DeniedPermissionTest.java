@@ -56,8 +56,10 @@ public final class DeniedPermissionTest {
         assertTrue("the shell shows the readiness summary",
                 device.wait(Until.hasObject(
                         By.res(FRAMEWORK + "setup_readiness")), 20_000));
+        // The readiness mark carries the verdict as its content description.
         assertTrue("the Overview summary reports the missing permission",
-                device.wait(Until.hasObject(By.text("Termux needs attention")), 20_000));
+                device.wait(Until.hasObject(By.res(FRAMEWORK + "setup_readiness")
+                        .hasDescendant(By.desc("Needs attention"))), 20_000));
 
         Navigation.open(device, "setup_menu_setup", "Setup");
         assertNotNull("the full readiness card is on Setup",

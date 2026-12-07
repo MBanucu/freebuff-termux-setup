@@ -13,6 +13,7 @@ import android.os.Build;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
@@ -49,6 +50,9 @@ public final class SetupFlowTest {
     private static final String FRAMEWORK = PACKAGE + ":id/";
     private static final long SHORT = 10_000;
     private static final long LONG = 120_000;
+    // The states the framework puts in a tile mark's content description.
+    private static final String READY = "Ready";
+    private static final String INSTALLED = "Installed";
 
     private UiDevice device;
 
@@ -73,7 +77,7 @@ public final class SetupFlowTest {
         // for that result before any test reads the status or the actions: the
         // primary action becomes Reinstall once it reports an installed agent.
         assertTrue("the app checks the agent when it opens",
-                device.wait(Until.hasObject(By.text("Installed")), LONG));
+                device.wait(Until.hasObject(tileState("setup_status", INSTALLED)), LONG));
         // The app is on screen, so the frame at this mark shows the state the
         // test starts from.  The host maps the test name to this device_ns.
         screenstream.markTest();
@@ -85,10 +89,10 @@ public final class SetupFlowTest {
         assertNotNull("the readiness summary", device.findObject(
                 By.res(FRAMEWORK + "setup_readiness")));
         assertNotNull("the summary reports Termux ready",
-                device.findObject(By.text("Termux is ready")));
+                device.findObject(tileState("setup_readiness", READY)));
         assertNotNull("status card", device.findObject(By.text("AGENT STATUS")));
         assertNotNull("the automatic check reports the installed agent",
-                device.findObject(By.text("Installed")));
+                device.findObject(tileState("setup_status", INSTALLED)));
         UiObject2 install = Scrolling.find(device, By.res(FRAMEWORK + "setup_install"));
         assertNotNull("install is the Overview primary action", install);
         assertEquals("the primary action offers the update path once installed",
@@ -221,7 +225,7 @@ public final class SetupFlowTest {
         assertNotNull("uninstall is available after the check",
                 Scrolling.find(device, By.res(FRAMEWORK + "setup_uninstall")));
         assertNotNull("the Setup status still reports the agent",
-                Scrolling.find(device, By.text("Installed")));
+                Scrolling.find(device, tileState("setup_status", INSTALLED)));
 
         Navigation.open(device, "setup_menu_overview", "Overview");
         // The recipe declares no OPEN_AGENT capability: this app opens the TUI
@@ -232,7 +236,7 @@ public final class SetupFlowTest {
         assertNotNull("the host action opens the TUI once the agent is installed",
                 Scrolling.find(device, By.text("Open freebuff")));
         assertNotNull("the Overview status reports the installed agent",
-                Scrolling.find(device, By.text("Installed")));
+                Scrolling.find(device, tileState("setup_status", INSTALLED)));
     }
 
     @Test
@@ -280,6 +284,18 @@ public final class SetupFlowTest {
         assertNotNull("About can copy the support info",
                 Scrolling.find(device, By.desc("Copy support info")));
         shot("06-about.png");
+    }
+
+    /**
+     * A card whose tile mark reports the state.
+     *
+     * <p>The Overview and Setup cards show the verdict as a mark in front of
+     * the label, and the words behind that mark ("Ready", "Installed", …) are
+     * its content description rather than visible text, so a test reads the
+     * card and looks for the mark's description inside it.
+     */
+    private static BySelector tileState(String id, String state) {
+        return By.res(FRAMEWORK + id).hasDescendant(By.desc(state));
     }
 
     private String aboutField(String id) {
