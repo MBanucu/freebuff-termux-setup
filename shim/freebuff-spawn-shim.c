@@ -598,6 +598,11 @@ static char *termux_exec_preload(void)
  * the name as given would always fall back to bionic.  Resolve it the way the
  * spawn will: an executable entry under PATH, first match wins.  No match keeps
  * the bionic default, which is where the exec fails anyway.
+ *
+ * Two spots diverge from glibc's execvpe on purpose: access(X_OK) accepts a
+ * directory the spawn itself would skip, and an empty PATH component (POSIX:
+ * the current directory) is ignored.  Both can only make a child count as
+ * bionic, which is the direction that cannot break the exec.
  */
 static const char *resolve_in_path(const char *name, char *out, size_t capacity)
 {
