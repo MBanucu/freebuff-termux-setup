@@ -1,6 +1,7 @@
 package io.github.mbanucu.freebuffnative;
 
 import android.app.Activity;
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
@@ -28,6 +29,10 @@ final class AdbReadiness {
 
     private static final String ID = "adb";
     private static final int PORT = 5555;
+
+    /** Where a successful authorisation is remembered across launches. */
+    private static final String PREFS = "adb";
+    private static final String KEY_AUTHORIZED = "authorized";
 
     /** Long enough to read and accept the first authorisation prompt. */
     private static final int TIMEOUT_MILLIS = 120_000;
@@ -153,18 +158,49 @@ final class AdbReadiness {
                         TIMEOUT_MILLIS);
                 client = connected;
                 adbReachable = true;
+                rememberAuthorized(true);
                 String identity = connected.exec("id -un");
                 String model = connected.exec("getprop ro.product.model");
                 finish(SetupHostCheck.State.OK, report(model, identity), false);
             } catch (Exception failed) {
                 closeClient();
                 adbReachable = false;
+                if (failed instanceof AdbClient.NotAuthorizedException) {
+                    rememberAuthorized(false);
+                }
                 if (declined) {
                     return;
                 }
                 finish(SetupHostCheck.State.ATTENTION, failure(failed), false);
             }
         }, "adb-check").start();
+    }
+
+    /**
+     * Connects on launch, but only once the device has authorised this app.
+     *
+     * <p>The first session always waits for the button, because nothing can tell
+     * in advance whether adbd would raise its prompt. Afterwards the device holds
+     * this app's key, so a connection needs no dialog and the user should not have
+     * to press the button on every launch. A refusal clears the memory, so a
+     * revoked authorisation goes back to the button and its prompt.
+     */
+    void connectIfAuthorized() {
+        if (client != null || busy || !authorized()) {
+            return;
+        }
+        connect();
+    }
+
+    private boolean authorized() {
+        return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_AUTHORIZED, false);
+    }
+
+    private void rememberAuthorized(boolean authorized) {
+        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_AUTHORIZED, authorized)
+                .apply();
     }
 
     private String report(String model, String identity) {
@@ -218,6 +254,7 @@ final class AdbReadiness {
         }
         declined = true;
         closeClient();
+        rememberAuthorized(false);
         finish(SetupHostCheck.State.ATTENTION,
                 activity.getString(R.string.adb_authorize_declined), false);
     }

@@ -98,6 +98,18 @@ public final class MainActivity extends SetupActivity {
                 : Collections.singletonList(repair);
     }
 
+    /**
+     * Reconnects adb silently once the device has authorised this app.
+     *
+     * <p>The first session still waits for the button and its prompt; later ones
+     * need neither, because the device already holds this app's adb key.
+     */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        adbReadiness().connectIfAuthorized();
+    }
+
     private AdbReadiness adbReadiness() {
         if (adb == null) {
             adb = new AdbReadiness(this, this::refreshHostChecks);
