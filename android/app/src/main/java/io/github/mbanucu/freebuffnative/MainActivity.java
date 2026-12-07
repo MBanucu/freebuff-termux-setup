@@ -1,11 +1,13 @@
 package io.github.mbanucu.freebuffnative;
 
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import io.github.mbanucu.termux.setup.SetupActivity;
 import io.github.mbanucu.termux.setup.SetupAgent;
 import io.github.mbanucu.termux.setup.SetupHostAction;
+import io.github.mbanucu.termux.setup.SetupHostCheck;
+import io.github.mbanucu.termux.setup.TermuxPreflight;
 
 /**
  * The launcher activity.
@@ -14,17 +16,17 @@ import io.github.mbanucu.termux.setup.SetupHostAction;
  * Setup, Tools, Help and About destinations, the About/version block, the
  * contextual help, and the consent, run, result and uninstall screens, the
  * Termux preflight and the RUN_COMMAND transport. This app supplies its
- * branding, the Freebuff recipe in {@link FreebuffAgent}, and the one host
- * action the framework cannot know about: opening the Freebuff TUI in this
- * app's accessible terminal.
+ * branding, the Freebuff recipe in {@link FreebuffAgent}, the one host action
+ * the framework cannot know about (opening the Freebuff TUI in this app's
+ * accessible terminal), and the adb readiness check that repairs the Termux
+ * settings the preflight cannot.
  */
 public final class MainActivity extends SetupActivity {
 
     /** Stable id for the host action; the framework compares it exactly. */
     private static final String HOST_ACTION_OPEN_FREEBUFF = "open_freebuff";
 
-    /** Stable id for the adb check and repair panel. */
-    private static final String HOST_ACTION_CHECK_ADB = "check_adb";
+    private AdbReadiness adb;
 
     @Override
     protected SetupAgent agent() {
@@ -42,17 +44,72 @@ public final class MainActivity extends SetupActivity {
      */
     @Override
     protected List<SetupHostAction> hostActions() {
-        return Arrays.asList(
+        return Collections.singletonList(
                 SetupHostAction.of(
                         HOST_ACTION_OPEN_FREEBUFF,
                         getString(R.string.action_open_freebuff),
                         getString(R.string.action_open_freebuff_description),
                         () -> startActivity(
-                                TerminalActivity.intent(this, FreebuffAgent.OPEN_COMMAND))),
-                SetupHostAction.of(
-                        HOST_ACTION_CHECK_ADB,
-                        getString(R.string.action_check_adb),
-                        getString(R.string.action_check_adb_description),
-                        () -> AdbPanel.show(this)));
+                                TerminalActivity.intent(this, FreebuffAgent.OPEN_COMMAND))));
+    }
+
+    /**
+     * Adds the adb check to the Termux readiness card.
+     *
+     * <p>adb is how this app can repair Termux's private settings without the
+     * user typing in Termux, so the check sits with the readiness checks it
+     * repairs: a row in the same card, and its own tile on the readiness
+     * details page while a session is still needed. Nothing connects until the
+     * user presses {@code Connect adb}, so opening the app never raises the
+     * device's debugging prompt.
+     */
+    @Override
+    protected List<SetupHostCheck> hostChecks() {
+        return Collections.singletonList(adbReadiness().check());
+    }
+
+    /**
+     * Puts each adb repair in the tile of the Termux check it settles.
+     *
+     * <p>The adb write of allow-external-apps is the alternative to pasting the
+     * command into Termux, and the adb grant skips the system dialog and the app
+     * restart, so both sit with the check they settle instead of in the ADB
+     * check's own tile.
+     */
+    @Override
+    protected List<SetupHostAction> checkActions(TermuxPreflight.Result result) {
+        if (result.state() == TermuxPreflight.State.OK) {
+            // Nothing to fix, so adb has nothing to offer here.
+            return Collections.emptyList();
+        }
+        SetupHostAction repair;
+        switch (result.check()) {
+            case ALLOW_EXTERNAL_APPS:
+                repair = adbReadiness().fixExternalAppsAction();
+                break;
+            case RUN_COMMAND_PERMISSION:
+                repair = adbReadiness().grantAction();
+                break;
+            default:
+                return Collections.emptyList();
+        }
+        return repair == null
+                ? Collections.<SetupHostAction>emptyList()
+                : Collections.singletonList(repair);
+    }
+
+    private AdbReadiness adbReadiness() {
+        if (adb == null) {
+            adb = new AdbReadiness(this, this::refreshHostChecks);
+        }
+        return adb;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (adb != null) {
+            adb.close();
+        }
+        super.onDestroy();
     }
 }

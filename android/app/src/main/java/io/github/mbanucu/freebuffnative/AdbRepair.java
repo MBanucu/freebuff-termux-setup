@@ -1,7 +1,6 @@
 package io.github.mbanucu.freebuffnative;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 
 import java.io.IOException;
@@ -34,16 +33,15 @@ final class AdbRepair {
      * @return a short report of what ran and what it printed
      */
     static String allowExternalApps(AdbClient client) throws IOException {
-        String runAs = client.exec("run-as " + TERMUX + " sh -c 'echo " + ALLOW + " >> "
-                + RELATIVE + "' 2>&1");
+        String runAs = client.exec("run-as " + TERMUX + " sh -c '" + append(RELATIVE) + "' 2>&1");
         String checked = client.exec("run-as " + TERMUX + " cat " + RELATIVE
                 + " 2>/dev/null | grep -qx " + ALLOW + "; echo $?");
         if ("0".equals(checked.trim())) {
             return "Set with run-as (debuggable Termux). " + restart(client);
         }
-        String su = client.exec("su -c \"echo " + ALLOW + " >> " + ABSOLUTE + "\" 2>&1");
-        String rootCheck = client.exec("su -c \"grep -qx " + ALLOW + " " + ABSOLUTE
-                + "\" 2>/dev/null; echo $?");
+        String su = client.exec("su -c '" + append(ABSOLUTE) + "' 2>&1");
+        String rootCheck = client.exec("su -c 'grep -qx " + ALLOW + " " + ABSOLUTE
+                + " 2>/dev/null; echo $?'");
         if ("0".equals(rootCheck.trim())) {
             return "Set with su (rooted device). " + restart(client);
         }
@@ -73,13 +71,21 @@ final class AdbRepair {
      * @return a short report
      */
     static String grantRunCommand(AdbClient client, Context context) throws IOException {
+        if (hasRunCommandPermission(context)) {
+            return "RUN_COMMAND permission is already granted.";
+        }
         String result = client.exec("pm grant " + context.getPackageName() + " "
                 + TermuxCommands.PERMISSION + " 2>&1");
-        String trimmed = oneLine(result);
-        if (trimmed.isEmpty()) {
-            return "RUN_COMMAND permission granted.";
+        // An empty output does not prove success: adbd can close a stream with
+        // nothing printed, and that is also what a silent no-op looks like.
+        if (hasRunCommandPermission(context)) {
+            return "RUN_COMMAND permission granted. Android restarts the app "
+                    + "so it sees the new permission.";
         }
-        return "pm grant said: " + trimmed;
+        String trimmed = oneLine(result);
+        return trimmed.isEmpty()
+                ? "pm grant printed nothing, but RUN_COMMAND is still not granted."
+                : "pm grant said: " + trimmed;
     }
 
     /** @return whether this app already holds the RUN_COMMAND permission */
@@ -88,12 +94,17 @@ final class AdbRepair {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Opens Termux's app info page, the fallback when adb cannot help. */
-    static void openTermuxSettings(Context context) {
-        Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:" + TERMUX));
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
+    /**
+     * A shell snippet that adds the setting only when it is missing and always
+     * separates it from the previous line, so a file without a trailing newline
+     * cannot glue the two together.
+     *
+     * @param path the properties file, relative to {@code run-as} or absolute
+     * @return one shell command, safe inside single quotes
+     */
+    private static String append(String path) {
+        return "p=" + path + "; grep -qx " + ALLOW + " \"$p\" 2>/dev/null"
+                + " || printf \"\\n%s\\n\" " + ALLOW + " >> \"$p\"";
     }
 
     private static String oneLine(String text) {

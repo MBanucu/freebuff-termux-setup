@@ -5,18 +5,22 @@
     <!-- The app's one host action, shown on Overview and under "App actions". -->
     <string name="action_open_freebuff">Open freebuff</string>
     <string name="action_open_freebuff_description">Run the Freebuff TUI in this app\'s accessible terminal</string>
-    <string name="action_check_adb">Check ADB</string>
-    <string name="action_check_adb_description">Check whether adb is reachable and repair the Termux setting through it</string>
+
+    <!-- The adb readiness check, drawn as a row of the Termux readiness card. -->
     <string name="adb_title">ADB</string>
+    <string name="adb_not_checked">Not connected. Press Connect adb to open the port; the device then asks to allow this app for debugging.</string>
+    <string name="adb_connect">Connect adb</string>
+    <string name="adb_connect_description">Connect to adb on port 5555 and authorise this app on the device</string>
+    <string name="adb_fix_external_description">Write allow-external-apps into Termux\'s properties over adb</string>
+    <string name="adb_grant_description">Grant this app Termux\'s RUN_COMMAND permission over adb</string>
     <string name="adb_checking">Checking adb on 127.0.0.1:%1$d… The first run asks on the device to allow this app for debugging.</string>
     <string name="adb_connected">Connected to %1$s over adb.</string>
-    <string name="adb_unreachable">adb is not reachable on port %1$d. Turn on Wireless debugging, or run adb tcpip %1$d from a computer once.</string>
+    <string name="adb_unreachable">adb is not reachable on port %1$d. Run adb tcpip %1$d once from a computer; Wireless debugging listens on its own random port.</string>
     <string name="adb_fix_external">Fix allow-external-apps</string>
     <string name="adb_grant">Grant RUN_COMMAND</string>
+    <string name="adb_grant_restart">Granting RUN_COMMAND restarts the app so it sees the permission.</string>
     <string name="adb_working">Running the repair…</string>
-    <string name="adb_close">Close</string>
-    <string name="adb_recheck">Recheck</string>
-    <string name="adb_authorize_timeout">Timed out waiting for the device to authorise this app on port %1$d. Accept “Allow USB debugging?” on the phone, then tap Recheck.</string>
+    <string name="adb_authorize_timeout">Timed out waiting for the device to authorise this app on port %1$d. Accept “Allow USB debugging?” on the phone, then press Connect adb again.</string>
 
     <!-- The terminal page. Its key grid comes from android-accessible-terminal. -->
     <string name="terminal_title">freebuff</string>
