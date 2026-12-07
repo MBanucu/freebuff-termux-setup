@@ -50,7 +50,7 @@ android-accessible-terminal = "0.6.3"
 # 0.4.0 adds SetupHostCheck and refreshHostChecks(), so a host can put its own
 # readiness check, with its repairs, in the same card as the Termux rows; this
 # app's adb check uses them.
-termux-setup-framework = "0.5.0"
+termux-setup-framework = "0.5.1"
 
 # Termux RUN_COMMAND transport, published from MBanucu/termux-adb-bridge.
 # The framework uses it transitively; the terminal page needs it directly
