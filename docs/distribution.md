@@ -7,7 +7,7 @@ why "get it on F-Droid" cannot mean "get the .deb on F-Droid".
 | channel | what a user types | state |
 | --- | --- | --- |
 | Signed APT repository (GitHub Pages) | `pkg install freebuff-repo && pkg install freebuff-native` | live, both architectures, updates through `pkg` |
-| Release debs | `pkg install ./freebuff-native_<version>_<arch>.deb` | live on `v1.3.1` |
+| Release debs | `pkg install ./freebuff-native_<version>_<arch>.deb` | live on `v1.3.2` |
 | TUR | `pkg install freebuff-native` after `tur-repo` | recipe draft in `tur/`, request open at termux-user-repository/tur#3109 |
 | F-Droid | install an app, then set up Termux | the 0.5.0 app is tagged [`android-v0.5.0`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.0) and published; signed APK SHA-256 `8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`; the [android](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504550) and [test](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504660) tag runs are green; the 0.5.0 asset is signed with the build machine's debug key, which differs from 0.4.1, so uninstall 0.4.1 before installing it; 0.4.0 used the retired Pages URL and is superseded; the 0.2.0 submission [!60082](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60082) had a green pipeline but was closed by the maintainer under the three-month maintenance policy and is not being resubmitted; a local `fdroid build` of the 9.5.2 line passes ([verification](fdroid-verification.md)) |
 | Upstream docs | a Termux line in freebuff's docs | comment on CodebuffAI/freebuff#1688; no PR yet |
@@ -69,6 +69,16 @@ and release a new `freebuff-repo` version, because installed clients keep the ol
 key until the package replaces it. `test/signing-key-test.sh` covers the
 matching and rotated cases with throwaway keys on every pull request, without
 reading the real secret.
+
+1.3.2 fixes the spawn shim ([#135](https://github.com/MBanucu/freebuff-termux-setup/issues/135)):
+it reads each child's `PT_INTERP` and hands a bionic child termux-exec's preload
+back, so the shell pass-through keeps its shebang rewriting and `npm run build`
+finds `tsc`, `tsx` and `eslint` again. The source the tag carries was checked on
+the phone first: the same project printed `sh: 1: tsc: not found` (exit 127)
+under 1.3.1 and `TSC_OK` (exit 0) under the fix, and `freebuff doctor` still
+reported 9 of 9 checks with four bionic children given termux-exec. The shim
+suite and the installer suite gate the change, and the harness now builds with
+`-Werror`.
 
 ## TUR
 
