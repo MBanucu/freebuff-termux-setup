@@ -39,7 +39,7 @@ termux_step_make_install() {
 	# Freestanding: no sysroot needed, and the installer looks for the object
 	# under shim/prebuilt/<arch>/ first.
 	mkdir -p "$lib/shim/prebuilt/$TERMUX_ARCH"
-	$CC $CFLAGS -fPIC -shared -nostdlib -nostdinc -O2 -Wall -Wextra \
+	$CC $CFLAGS -fPIC -shared -nostdlib -nostdinc -O2 -Wall -Wextra -Werror \
 		-o "$lib/shim/prebuilt/$TERMUX_ARCH/freebuff-spawn-shim.so" \
 		"$TERMUX_PKG_SRCDIR/shim/freebuff-spawn-shim.c"
 

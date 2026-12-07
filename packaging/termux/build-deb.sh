@@ -103,7 +103,7 @@ case ${CC##*/} in
     *clang*) linker+=(-fuse-ld=lld) ;;
 esac
 "$CC" --target="$TARGET" "${linker[@]}" -fPIC -shared -nostdlib -nostdinc \
-    -O2 -Wall -Wextra \
+    -O2 -Wall -Wextra -Werror \
     -o "$LIB/shim/prebuilt/$ARCH/freebuff-spawn-shim.so" \
     "$HERE/shim/freebuff-spawn-shim.c"
 chmod 644 "$LIB/shim/prebuilt/$ARCH/freebuff-spawn-shim.so"

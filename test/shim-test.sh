@@ -40,7 +40,7 @@ build() { # out source [flags...]
 }
 
 if ! build "$WORK/shim.so" "$HERE/shim/freebuff-spawn-shim.c" \
-        -fPIC -shared -nostdlib -nostdinc -O2 -Wall -Wextra; then
+        -fPIC -shared -nostdlib -nostdinc -O2 -Wall -Wextra -Werror; then
     printf 'SKIP: the shim does not build with %s\n' "$CC"
     cat "$WORK/build.log"
     exit 0
