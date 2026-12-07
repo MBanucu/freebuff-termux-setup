@@ -1,5 +1,8 @@
 package io.github.mbanucu.freebuffnative;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -26,6 +29,13 @@ public final class MainActivity extends SetupActivity {
     /** Stable id for the host action; the framework compares it exactly. */
     private static final String HOST_ACTION_OPEN_FREEBUFF = "open_freebuff";
 
+    /** How long to wait between the checks that follow a repair. */
+    private static final long SETTLE_INTERVAL_MILLIS = 2_500;
+
+    /** How many times to re-run the check before leaving it to the next launch. */
+    private static final int SETTLE_ATTEMPTS = 5;
+
+    private final Handler settleHandler = new Handler(Looper.getMainLooper());
     private AdbReadiness adb;
 
     @Override
@@ -110,9 +120,35 @@ public final class MainActivity extends SetupActivity {
         adbReadiness().connectIfAuthorized();
     }
 
+    /**
+     * Re-checks Termux until it stops refusing, after a repair.
+     *
+     * <p>The repair restarts Termux, and RUN_COMMAND is refused for a moment
+     * while that process comes back, so a single check can land too early. The
+     * loop stops as soon as the readiness card says commands can run, and gives
+     * up after a few tries rather than checking forever.
+     */
+    private void settleReadiness() {
+        checkTermuxNow();
+        settleReadiness(SETTLE_ATTEMPTS);
+    }
+
+    private void settleReadiness(int attemptsLeft) {
+        if (attemptsLeft <= 0) {
+            return;
+        }
+        settleHandler.postDelayed(() -> {
+            if (termuxReady()) {
+                return;
+            }
+            checkTermuxNow();
+            settleReadiness(attemptsLeft - 1);
+        }, SETTLE_INTERVAL_MILLIS);
+    }
+
     private AdbReadiness adbReadiness() {
         if (adb == null) {
-            adb = new AdbReadiness(this, this::refreshHostChecks);
+            adb = new AdbReadiness(this, this::refreshHostChecks, this::settleReadiness);
         }
         return adb;
     }

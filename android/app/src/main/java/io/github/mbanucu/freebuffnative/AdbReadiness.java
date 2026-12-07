@@ -43,8 +43,12 @@ final class AdbReadiness {
     /** How long an approval needs to reach us once the dialog has closed. */
     private static final int APPROVAL_GRACE_MILLIS = 2_500;
 
+    /** How long a repaired Termux needs before it can run a command again. */
+    private static final int SETTLE_DELAY_MILLIS = 1_500;
+
     private final Activity activity;
     private final Runnable refresh;
+    private final Runnable settle;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private KeyPair key;
@@ -64,8 +68,9 @@ final class AdbReadiness {
      * @param refresh rebuilds the readiness card; usually
      *     {@code SetupActivity#refreshHostChecks()}
      */
-    AdbReadiness(Activity activity, Runnable refresh) {
+    AdbReadiness(Activity activity, Runnable refresh, Runnable settle) {
         this.activity = activity;
+        this.settle = settle;
         this.refresh = refresh;
     }
 
@@ -310,6 +315,10 @@ final class AdbReadiness {
                 }
                 String result = repair.run(session);
                 finish(SetupHostCheck.State.OK, result, true);
+                // The repair changed what Termux accepts, so settle the readiness
+                // card with a real command instead of waiting for the next launch.
+                // The beat lets the restarted Termux come back up first.
+                main.postDelayed(settle, SETTLE_DELAY_MILLIS);
             } catch (Exception failed) {
                 closeClient();
                 adbReachable = false;
