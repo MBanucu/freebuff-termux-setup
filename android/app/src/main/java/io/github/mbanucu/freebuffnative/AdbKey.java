@@ -3,13 +3,15 @@ package io.github.mbanucu.freebuffnative;
 import android.content.Context;
 import android.util.Base64;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -36,28 +38,67 @@ final class AdbKey {
     private static final String PRIVATE = "adb-key.pk8";
     private static final String PUBLIC = "adb-key.pub";
 
+    /** 2048-bit modulus, counted in 32-bit words as adbd's parser expects. */
+    private static final int MODULUS_WORDS = 2048 / 32;
+
     private AdbKey() {
     }
 
-    /** Loads the stored key pair, generating it on first use. */
+    /**
+     * Loads the stored key pair, generating it on first use.
+     *
+     * <p>Reads and writes go through plain streams rather than
+     * {@code java.nio.file}, which only exists from API 26 while the app runs on
+     * API 24. A stored pair that cannot be parsed is replaced: adbd asks once
+     * more, which is better than a permanent crypto error.
+     */
     static KeyPair load(Context context) throws GeneralSecurityException, IOException {
         File directory = context.getFilesDir();
         File privateFile = new File(directory, PRIVATE);
         File publicFile = new File(directory, PUBLIC);
         if (privateFile.isFile() && publicFile.isFile()) {
-            KeyFactory factory = KeyFactory.getInstance("RSA");
-            PrivateKey key = factory.generatePrivate(
-                    new PKCS8EncodedKeySpec(Files.readAllBytes(privateFile.toPath())));
-            PublicKey certificate = factory.generatePublic(
-                    new X509EncodedKeySpec(Files.readAllBytes(publicFile.toPath())));
-            return new KeyPair(certificate, key);
+            try {
+                KeyFactory factory = KeyFactory.getInstance("RSA");
+                PrivateKey key = factory.generatePrivate(
+                        new PKCS8EncodedKeySpec(read(privateFile)));
+                PublicKey certificate = factory.generatePublic(
+                        new X509EncodedKeySpec(read(publicFile)));
+                return new KeyPair(certificate, key);
+            } catch (GeneralSecurityException | IOException unusable) {
+                // Half-written or foreign files; generate a fresh pair below.
+            }
         }
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
         KeyPair pair = generator.generateKeyPair();
-        Files.write(privateFile.toPath(), pair.getPrivate().getEncoded());
-        Files.write(publicFile.toPath(), pair.getPublic().getEncoded());
+        write(privateFile, pair.getPrivate().getEncoded());
+        write(publicFile, pair.getPublic().getEncoded());
         return pair;
+    }
+
+    private static byte[] read(File file) throws IOException {
+        try (FileInputStream in = new FileInputStream(file);
+                ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    /** Writes through a sibling file so a crash never leaves half a key. */
+    private static void write(File file, byte[] bytes) throws IOException {
+        File temporary = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(temporary)) {
+            out.write(bytes);
+            out.getFD().sync();
+        }
+        if (!temporary.renameTo(file)) {
+            temporary.delete();
+            throw new IOException("cannot replace " + file.getName());
+        }
     }
 
     /**
@@ -74,8 +115,26 @@ final class AdbKey {
     static byte[] publicKeyPayload(KeyPair key) {
         RSAPublicKey publicKey = (RSAPublicKey) key.getPublic();
         byte[] encoded = androidPublicKey(publicKey);
-        String text = Base64.encodeToString(encoded, Base64.NO_WRAP) + " freebuff-setup\n";
-        return text.getBytes(StandardCharsets.UTF_8);
+        String text = Base64.encodeToString(encoded, Base64.NO_WRAP) + " freebuff-setup";
+        return authPayload(text);
+    }
+
+    /**
+     * Terminates an AUTH public-key payload with NUL.
+     *
+     * <p>adbd reads the payload as a C string ({@code std::string(data)}), and
+     * AOSP's own client sends {@code key.size() + 1}; a newline terminator makes
+     * adbd read past the packet, so the key it stores is not the one that was
+     * signed and every later connection asks for authorisation again.
+     *
+     * @param text the base64 key and its {@code user@host} suffix
+     * @return the text followed by a single NUL byte
+     */
+    static byte[] authPayload(String text) {
+        byte[] body = text.getBytes(StandardCharsets.UTF_8);
+        byte[] payload = new byte[body.length + 1];
+        System.arraycopy(body, 0, payload, 0, body.length);
+        return payload;
     }
 
     /**
@@ -94,7 +153,11 @@ final class AdbKey {
 
         ByteBuffer buffer = ByteBuffer.allocate(4 + 4 + 256 + 256 + 4)
                 .order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(0);
+        // The struct's first word is the modulus length in 32-bit words, which
+        // adbd's android_pubkey_decode checks before it reads the key. A zero
+        // there makes the key undecodable: adbd cannot match a later signature
+        // against it, so every connection asks for authorisation again.
+        buffer.putInt(MODULUS_WORDS);
         buffer.putInt(n0inv.intValue());
         buffer.put(toLittleEndian(modulus, 256));
         buffer.put(toLittleEndian(rr, 256));
