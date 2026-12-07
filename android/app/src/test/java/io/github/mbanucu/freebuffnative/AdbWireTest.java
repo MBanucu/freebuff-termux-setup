@@ -1,13 +1,17 @@
 package io.github.mbanucu.freebuffnative;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.math.BigInteger;
+import java.util.Arrays;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 
 import org.junit.Test;
@@ -43,6 +47,28 @@ public final class AdbWireTest {
     }
 
     @Test
+    public void theAuthPayloadEndsWithNulNotANewline() {
+        byte[] payload = AdbKey.authPayload("QUJD freebuff-setup");
+
+        assertEquals("QUJD freebuff-setup",
+                new String(payload, 0, payload.length - 1, StandardCharsets.UTF_8));
+        assertEquals(0, payload[payload.length - 1]);
+        assertFalse(new String(payload, StandardCharsets.UTF_8).contains("\n"));
+    }
+
+    @Test
+    public void packetsBelongOnlyToTheStreamNamedByTheirRemoteId() {
+        assertTrue(AdbClient.forStream(
+                new AdbClient.Packet(AdbClient.A_WRTE, 9, 3, new byte[0]), 3));
+        assertTrue(AdbClient.forStream(
+                new AdbClient.Packet(AdbClient.A_OKAY, 9, 3, new byte[0]), 3));
+        assertFalse(AdbClient.forStream(
+                new AdbClient.Packet(AdbClient.A_CLSE, 9, 4, new byte[0]), 3));
+        assertFalse(AdbClient.forStream(
+                new AdbClient.Packet(AdbClient.A_CNXN, 0, 3, new byte[0]), 3));
+    }
+
+    @Test
     public void publicKeyUsesTheAndroidStruct() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
@@ -54,7 +80,9 @@ public final class AdbWireTest {
 
         assertEquals(4 + 4 + 256 + 256 + 4, encoded.length);
         ByteBuffer buffer = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(0, buffer.getInt());
+        // adbd's android_pubkey_decode rejects a key whose length word is not
+        // 64, and an undecodable key can never verify a later signature.
+        assertEquals(64, buffer.getInt());
         int n0inv = buffer.getInt();
         byte[] modulusLittle = new byte[256];
         buffer.get(modulusLittle);
@@ -70,6 +98,42 @@ public final class AdbWireTest {
         assertEquals(modulus, new BigInteger(1, reversed(modulusLittle)));
         assertEquals(BigInteger.ONE.shiftLeft(4096).mod(modulus),
                 new BigInteger(1, reversed(rrLittle)));
+    }
+
+    @Test
+    public void theSignatureCarriesTheTokenInsteadOfItsHash() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair pair = generator.generateKeyPair();
+        byte[] token = "0123456789abcdefghij".getBytes(StandardCharsets.US_ASCII);
+
+        byte[] signature = AdbClient.signToken((RSAPrivateKey) pair.getPrivate(), token);
+
+        RSAPublicKey publicKey = (RSAPublicKey) pair.getPublic();
+        byte[] block = new BigInteger(1, signature)
+                .modPow(publicKey.getPublicExponent(), publicKey.getModulus())
+                .toByteArray();
+        // Strip the sign byte BigInteger may add, then rebuild the 256-byte block.
+        byte[] encoded = new byte[256];
+        int length = Math.min(block.length, 256);
+        System.arraycopy(block, block.length - length, encoded, 256 - length, length);
+
+        assertEquals(0, encoded[0]);
+        assertEquals(1, encoded[1]);
+        byte[] digestInfo = Arrays.copyOfRange(encoded, encoded.length - 35, encoded.length);
+        // adbd compares the token it sent with the digest in the signature, so
+        // the token itself has to follow the SHA-1 DigestInfo header.
+        assertEquals("3021300906052b0e03021a05000414",
+                bytesToHex(Arrays.copyOfRange(digestInfo, 0, 15)));
+        assertEquals(bytesToHex(token), bytesToHex(Arrays.copyOfRange(digestInfo, 15, 35)));
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            out.append(String.format("%02x", b));
+        }
+        return out.toString();
     }
 
     private static byte[] reversed(byte[] little) {
