@@ -98,8 +98,10 @@ final class AdbRepair {
             client.exec("input text '" + SETTING_COMMAND.replace(" ", "%s") + "'");
             client.exec("input keyevent KEYCODE_ENTER");
             if (awaitWitness(client)) {
+                // The command reloads the settings itself, which is all Termux
+                // needs: a second restart would only close the session it ran in.
                 return "Set in a new Termux session: the command was typed into the "
-                        + "terminal and Termux ran it. Commands can run now.";
+                        + "terminal and Termux ran it.";
             }
         }
         return null;
@@ -144,13 +146,37 @@ final class AdbRepair {
         }
     }
 
-    /** Restarts Termux so it reads the new properties. */
+    /**
+     * Restarts Termux so it reads the new properties.
+     *
+     * <p>The restart also re-arms RUN_COMMAND, so this waits until Termux's
+     * service is registered again: a check started before that is refused even
+     * though the setting is right.
+     */
     static String restart(AdbClient client) throws IOException {
         client.exec("am force-stop " + TERMUX);
         String started = client.exec("am start -n " + TERMUX_ACTIVITY + " 2>&1");
-        return started.contains("Error") || started.contains("Exception")
-                ? "Termux restart failed: " + oneLine(started)
-                : "Termux restarted.";
+        if (started.contains("Error") || started.contains("Exception")) {
+            return "Termux restart failed: " + oneLine(started);
+        }
+        return awaitService(client)
+                ? "Termux restarted."
+                : "Termux restarted, but its service is not up yet.";
+    }
+
+    /** Waits until Termux's service is registered again, for about six seconds. */
+    private static boolean awaitService(AdbClient client) throws IOException {
+        for (int attempt = 0; attempt < 12; attempt++) {
+            String services = client.exec("dumpsys activity services " + TERMUX
+                    + " 2>/dev/null | grep -c ServiceRecord").trim();
+            if (!services.isEmpty() && !"0".equals(services)) {
+                return true;
+            }
+            if (!pause(500)) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /**
