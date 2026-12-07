@@ -47,8 +47,10 @@ android-accessible-terminal = "0.6.3"
 # a centred 600dp column, opens the menu as a drawer, groups the contextual help
 # into one info control per card, merges a status-only check into one Result
 # card with no raw pane, and returns a check result to the page that started it.
-# The grouped setup_info_* ids replace the per-row ones; this app uses neither.
-termux-setup-framework = "0.3.7"
+# 0.4.0 adds SetupHostCheck and refreshHostChecks(), so a host can put its own
+# readiness check, with its repairs, in the same card as the Termux rows; this
+# app's adb check uses them.
+termux-setup-framework = "0.5.0"
 
 # Termux RUN_COMMAND transport, published from MBanucu/termux-adb-bridge.
 # The framework uses it transitively; the terminal page needs it directly
