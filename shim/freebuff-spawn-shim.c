@@ -22,14 +22,20 @@
  *
  *     ld.so --library-path <libdir> <binary> --terminal-command-broker
  *
- * and strips LD_PRELOAD from every child's environment, so bionic Termux
- * binaries (sh, git, rg, …) can start normally.  Nothing else is touched, and
- * the freebuff binary itself stays pristine.
+ * and gives every child the LD_PRELOAD it can load: a glibc child keeps this
+ * shim (the broker does, so it can repair the children it starts in turn),
+ * while a bionic Termux binary (sh, git, rg, …) gets termux-exec's preload
+ * back instead, so `/usr/bin/env` shebangs in npm scripts still resolve
+ * (issue #135).  Nothing else is touched, and the freebuff binary itself stays
+ * pristine.
  *
  * Configuration comes from the wrapper's environment:
  *   FREEBUFF_NATIVE_LOADER   absolute path of the glibc loader
  *   FREEBUFF_NATIVE_LIBDIR   directory passed to the loader as --library-path
  *   FREEBUFF_NATIVE_BINARY   absolute path of the pristine freebuff binary
+ *   PREFIX                   Termux's prefix; when it holds
+ *                            lib/libtermux-exec-ld-preload.so, bionic children
+ *                            inherit that preload
  *   FREEBUFF_SHIM_LOG        optional file to append diagnostics to
  *   FREEBUFF_SHIM_TRACE      if set (and a log is configured), append every
  *                            exec path, which is how you confirm that the shim
@@ -66,15 +72,20 @@ typedef int pid_t;
 #define SA_SIGINFO 4
 #define SA_RESTART 0x10000000
 #define O_WRONLY 1
+#define O_RDONLY 0
 #define O_CREAT 0100
 #define O_APPEND 02000
+#define SEEK_SET 0
 
 extern char **environ;
 extern void *malloc(size_t);
 extern void *dlsym(void *handle, const char *symbol);
 extern char *getenv(const char *);
 extern int open(const char *, int, ...);
+extern ssize_t read(int, void *, size_t);
 extern ssize_t write(int, const void *, size_t);
+extern long lseek(int, long, int);
+extern void *memcpy(void *, const void *, size_t);
 extern int close(int);
 extern int strcmp(const char *, const char *);
 extern int strncmp(const char *, const char *, size_t);
@@ -100,6 +111,13 @@ typedef int (*sigaction_fn)(int, const glibc_sigaction_t *,
 #define ENV_BINARY "FREEBUFF_NATIVE_BINARY"
 #define ENV_LOG "FREEBUFF_SHIM_LOG"
 #define ENV_TRACE "FREEBUFF_SHIM_TRACE"
+#define ENV_PREFIX "PREFIX"
+#define TERMUX_EXEC_LIB "/lib/libtermux-exec-ld-preload.so"
+#define LD_PRELOAD_PREFIX "LD_PRELOAD="
+#define LD_PRELOAD_PREFIX_LEN 11
+#define ELF_HEADER_SIZE 64
+#define PT_INTERP 3
+#define INTERPRETER_MAX 256
 
 typedef int (*execve_fn)(const char *, char *const[], char *const[]);
 typedef int (*posix_spawn_fn)(pid_t *, const char *, const void *,
@@ -410,25 +428,192 @@ static int is_loader(const char *path, const char *loader)
     return 0;
 }
 
-/* Copy envp without LD_PRELOAD, which cannot be loaded by bionic children. */
-static char **clean_env(char *const envp[])
+/* The shim only builds for aarch64 and x86_64, both little-endian. */
+static unsigned short read_le16(const unsigned char *p)
+{
+    return (unsigned short)(p[0] | ((unsigned short)p[1] << 8));
+}
+
+static unsigned int read_le32(const unsigned char *p)
+{
+    unsigned int value = 0;
+    int i;
+
+    for (i = 3; i >= 0; i--) value = (value << 8) | (unsigned int)p[i];
+    return value;
+}
+
+static unsigned long read_le64(const unsigned char *p)
+{
+    unsigned long value = 0;
+    int i;
+
+    for (i = 7; i >= 0; i--) value = (value << 8) | (unsigned long)p[i];
+    return value;
+}
+
+static int read_full(int fd, void *buffer, size_t length)
+{
+    unsigned char *p = (unsigned char *)buffer;
+    size_t done = 0;
+
+    while (done < length) {
+        ssize_t n = read(fd, p + done, length - done);
+        if (n <= 0) return 0;
+        done += (size_t)n;
+    }
+    return 1;
+}
+
+/*
+ * Read an executable's PT_INTERP string, which names the loader the kernel will
+ * use: Termux's `linker64` for a bionic binary, `ld-linux-…` for a glibc one.
+ * Returns 0 for a script (the kernel resolves its shebang) or anything
+ * unreadable; the caller then assumes bionic.
+ */
+static int elf_interpreter(const char *path, char *out, size_t capacity)
+{
+    unsigned char header[ELF_HEADER_SIZE];
+    unsigned char phdr[128];
+    unsigned long phoff;
+    unsigned short phentsize;
+    unsigned short phnum;
+    unsigned short i;
+    int fd;
+
+    out[0] = '\0';
+    if (!path) return 0;
+
+    fd = open(path, O_RDONLY);
+    if (fd < 0) return 0;
+    if (!read_full(fd, header, sizeof(header)) || header[0] != 0x7f ||
+        header[1] != 'E' || header[2] != 'L' || header[3] != 'F' ||
+        header[4] != 2 /* ELFCLASS64 */) {
+        close(fd);
+        return 0;
+    }
+
+    phoff = read_le64(header + 32);
+    phentsize = read_le16(header + 54);
+    phnum = read_le16(header + 56);
+    if (phentsize < 56 || phentsize > sizeof(phdr)) {
+        close(fd);
+        return 0;
+    }
+
+    for (i = 0; i < phnum; i++) {
+        unsigned long offset;
+        size_t size;
+
+        if (lseek(fd, (long)(phoff + (unsigned long)i * phentsize),
+                  SEEK_SET) < 0)
+            break;
+        if (!read_full(fd, phdr, phentsize)) break;
+        if (read_le32(phdr) != PT_INTERP) continue;
+
+        offset = read_le64(phdr + 8);
+        size = (size_t)read_le64(phdr + 32);
+        if (size < 2 || size >= capacity) break;
+        if (lseek(fd, (long)offset, SEEK_SET) < 0) break;
+        if (!read_full(fd, out, size)) break;
+        out[size] = '\0';
+        close(fd);
+        return 1;
+    }
+    close(fd);
+    return 0;
+}
+
+static int has_bionic_interpreter(const char *interpreter)
+{
+    const char *base = strrchr(interpreter, '/');
+
+    base = base ? base + 1 : interpreter;
+    return strcmp(base, "linker") == 0 || strcmp(base, "linker64") == 0;
+}
+
+/*
+ * Whether a child can load this shim.  Glibc children can, and keeping it there
+ * is what lets them repair their own children — the broker is one of them, and
+ * it is what starts the shell.  Bionic children cannot: Android's linker treats
+ * an unloadable LD_PRELOAD as fatal where glibc only warns.  A script or an
+ * unreadable file is treated as bionic, because whichever interpreter the
+ * kernel runs for it is Termux's.
+ */
+static int child_runs_glibc(const char *path)
+{
+    char interpreter[INTERPRETER_MAX];
+
+    if (is_loader(path, getenv(ENV_LOADER))) return 1;
+    if (!elf_interpreter(path, interpreter, sizeof(interpreter))) return 0;
+    return !has_bionic_interpreter(interpreter);
+}
+
+/* "LD_PRELOAD=<PREFIX>/lib/libtermux-exec-ld-preload.so", when Termux has it. */
+static char *termux_exec_preload(void)
+{
+    const char *prefix = getenv(ENV_PREFIX);
+    size_t prefix_len;
+    size_t lib_len = strlen(TERMUX_EXEC_LIB);
+    char *value;
+    int fd;
+
+    if (!prefix || !*prefix) return NULL;
+    prefix_len = strlen(prefix);
+    value = (char *)malloc(LD_PRELOAD_PREFIX_LEN + prefix_len + lib_len + 1);
+    if (!value) return NULL;
+    memcpy(value, LD_PRELOAD_PREFIX, LD_PRELOAD_PREFIX_LEN);
+    memcpy(value + LD_PRELOAD_PREFIX_LEN, prefix, prefix_len);
+    memcpy(value + LD_PRELOAD_PREFIX_LEN + prefix_len, TERMUX_EXEC_LIB,
+           lib_len + 1);
+
+    fd = open(value + LD_PRELOAD_PREFIX_LEN, O_RDONLY);
+    if (fd < 0) return NULL;
+    close(fd);
+    return value;
+}
+
+/*
+ * Build a child's environment.  LD_PRELOAD is the only entry this shim owns: a
+ * glibc child inherits it unchanged, a bionic one gets termux-exec's preload
+ * instead of the shim.  Every other variable passes through untouched.
+ */
+static char **child_env(const char *path, char *const envp[])
 {
     char *const *src = envp ? envp : environ;
     size_t count = 0;
     size_t i;
     size_t out = 0;
     char **copy;
+    char *preload = NULL;
+    int replace = 0;
+    int written = 0;
 
     if (!src) return NULL;
     while (src[count]) count++;
 
-    copy = (char **)malloc((count + 1) * sizeof(char *));
+    if (!child_runs_glibc(path)) {
+        replace = 1;
+        preload = termux_exec_preload();
+        shim_log("env", preload ? "bionic child gets the termux-exec preload"
+                                : "bionic child gets no LD_PRELOAD");
+    }
+
+    copy = (char **)malloc((count + 2) * sizeof(char *));
     if (!copy) return (char **)src;
 
     for (i = 0; i < count; i++) {
-        if (strncmp(src[i], "LD_PRELOAD=", 11) == 0) continue;
-        copy[out++] = src[i];
+        if (strncmp(src[i], LD_PRELOAD_PREFIX, LD_PRELOAD_PREFIX_LEN) != 0 ||
+            !replace) {
+            copy[out++] = src[i];
+            continue;
+        }
+        if (preload && !written) {
+            copy[out++] = preload;
+            written = 1;
+        }
     }
+    if (replace && preload && !written) copy[out++] = preload;
     copy[out] = NULL;
     return copy;
 }
@@ -471,7 +656,7 @@ int execve(const char *path, char *const argv[], char *const envp[])
     if (!real) real = (execve_fn)dlsym(RTLD_NEXT, "execve");
     if (!real) return -1;
 
-    nenv = clean_env(envp);
+    nenv = child_env(path, envp);
     if (getenv(ENV_TRACE)) shim_log("exec", path);
 
     if (is_loader(path, getenv(ENV_LOADER)) && has_broker_flag(argv)) {
@@ -498,7 +683,7 @@ int posix_spawn(pid_t *pid, const char *path, const void *file_actions,
     if (!real) real = (posix_spawn_fn)dlsym(RTLD_NEXT, "posix_spawn");
     if (!real) return ENOSYS;
 
-    nenv = clean_env(envp);
+    nenv = child_env(path, envp);
 
     if (is_loader(path, getenv(ENV_LOADER)) && has_broker_flag(argv)) {
         char **nargv = rewrite_argv(path, argv, getenv(ENV_LIBDIR),
@@ -520,7 +705,7 @@ int posix_spawnp(pid_t *pid, const char *file, const void *file_actions,
     if (!real) real = (posix_spawn_fn)dlsym(RTLD_NEXT, "posix_spawnp");
     if (!real) return ENOSYS;
 
-    nenv = clean_env(envp);
+    nenv = child_env(file, envp);
 
     if (is_loader(file, getenv(ENV_LOADER)) && has_broker_flag(argv)) {
         char **nargv = rewrite_argv(file, argv, getenv(ENV_LIBDIR),

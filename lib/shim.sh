@@ -5,8 +5,9 @@
 # freebuff re-execs itself for its terminal-command broker with
 # `process.execPath`, which is the *glibc loader* when the CLI was started
 # through one.  A small LD_PRELOAD object rewrites that single exec into
-# `ld.so --library-path DIR BINARY --terminal-command-broker` and strips
-# LD_PRELOAD from every child, so bionic tools can still start.
+# `ld.so --library-path DIR BINARY --terminal-command-broker`, and hands every
+# child the LD_PRELOAD it can load: the shim for glibc children, Termux's
+# termux-exec preload for bionic ones (issue #135).
 # shim/freebuff-spawn-shim.c documents the details.
 
 shim_is_present() { [[ -s $SHIM ]]; }

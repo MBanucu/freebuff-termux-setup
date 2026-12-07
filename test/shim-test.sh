@@ -5,9 +5,11 @@
 #
 # The fixtures are two tiny programs: a launcher that starts a child the way
 # freebuff starts its broker (execve, plus posix_spawn for the defensive hook),
-# and a fake loader that prints the argv and LD_PRELOAD it was handed.  The shim
-# is compiled for the host, preloaded into the launcher, and observed from
-# outside, so nothing here needs Termux or the 136 MB binary.
+# and a fake loader that prints the argv and LD_PRELOAD it was handed.  The same
+# program is linked with a `linker64` interpreter to stand in for a bionic
+# Termux child, and a stub shared object stands in for termux-exec's preload.
+# The shim is compiled for the host, preloaded into the launcher, and observed
+# from outside, so nothing here needs Termux or the 136 MB binary.
 #
 # Usage: bash test/shim-test.sh        (CC=clang to pick the compiler)
 
@@ -67,11 +69,32 @@ SHIM=$WORK/shim.so
 LOADER=$WORK/ld.so
 LOG=$WORK/shim.log
 
+# Termux's preload, at the path the shim looks for under PREFIX.
+TERMUX=$WORK/termux
+mkdir -p "$TERMUX/lib"
+if ! build "$TERMUX/lib/libtermux-exec-ld-preload.so" \
+        "$HERE/test/shim/termux-exec-stub.c" -fPIC -shared -O2; then
+    printf 'SKIP: the termux-exec stub does not build with %s\n' "$CC"
+    cat "$WORK/build.log"
+    exit 0
+fi
+
+# A child the shim has to treat as bionic: its PT_INTERP is named `linker64`,
+# which no host can run, so this fixture only proves the classification.  The
+# runnable, environment-visible case is the script child further down.  PT_INTERP
+# is a GNU-ld feature; elsewhere those cases skip.
+BIONIC=1
+if ! build "$WORK/bionic-child" "$HERE/test/shim/fake-loader.c" -O2 \
+        -Wl,--dynamic-linker="$WORK/bionic/linker64"; then
+    BIONIC=0
+fi
+
 # The variables below are read by the shim inside the child.  Set them in the
 # environment of the launcher directly (not through env(1)): env is itself a
-# process, and the shim strips LD_PRELOAD from every child, so the launcher
-# would start without the shim and the run would silently test nothing.
+# process, so the launcher would start without the shim and the run would
+# silently test nothing.
 run_launcher() { # args...
+    PREFIX=${PREFIX_OVERRIDE:-$TERMUX} \
     LD_PRELOAD="$SHIM" \
     FREEBUFF_NATIVE_LOADER="$LOADER" \
     FREEBUFF_NATIVE_LIBDIR="$LIBDIR" \
@@ -97,23 +120,59 @@ else
     notok 'no extra arguments were invented' "wanted 5 argv lines, got $count"
 fi
 
-begin 'LD_PRELOAD is stripped from children'
-expect_contains "$out" 'LD_PRELOAD=<unset>' 'the broker does not inherit the glibc shim'
-expect_missing "$out" "$SHIM" 'the shim path is gone from the child environment'
+begin 'a glibc broker keeps the shim, so it repairs its own children'
+expect_contains "$out" "LD_PRELOAD=$SHIM" 'the broker is glibc and loads the shim fine'
+expect_missing "$out" 'libtermux-exec-ld-preload.so' 'no bionic preload is smuggled in'
 
 begin 'only the broker exec is rewritten'
 out=$(run_launcher "$LOADER" --version)
 expect_status 0 $? 'launcher exits 0'
 expect_contains "$out" 'argv[1]=--version' 'the original argument survives'
 expect_missing "$out" '--library-path' 'a normal exec is left alone'
-expect_contains "$out" 'LD_PRELOAD=<unset>' 'LD_PRELOAD is stripped here too'
+expect_contains "$out" "LD_PRELOAD=$SHIM" 'a glibc child keeps the shim'
 
 begin 'posix_spawn is handled the same way'
 out=$(run_launcher --spawn "$LOADER" --terminal-command-broker)
 expect_status 0 $? 'launcher exits 0'
 expect_contains "$out" 'argv[1]=--library-path' 'the spawned broker gets the loader arguments'
 expect_contains "$out" "argv[3]=$WORK/freebuff" 'the spawned broker gets the binary'
-expect_contains "$out" 'LD_PRELOAD=<unset>' 'the spawned broker gets a clean environment'
+expect_contains "$out" "LD_PRELOAD=$SHIM" 'the spawned broker keeps the shim too'
+
+begin 'a script child inherits the termux-exec preload'
+printf '#!/bin/sh\nprintf "LD_PRELOAD=%%s\\n" "${LD_PRELOAD:-<unset>}"\n' \
+    >"$WORK/script-child"
+chmod +x "$WORK/script-child"
+out=$(run_launcher "$WORK/script-child" --probe)
+expect_status 0 $? 'launcher exits 0'
+expect_contains "$out" "LD_PRELOAD=$TERMUX/lib/libtermux-exec-ld-preload.so" \
+    "the interpreter the kernel runs is Termux's"
+expect_missing "$out" "$SHIM" 'the glibc shim stays out of a bionic child'
+
+begin 'posix_spawn classifies its child the same way'
+out=$(run_launcher --spawn "$WORK/script-child" --probe)
+expect_status 0 $? 'launcher exits 0'
+expect_contains "$out" "LD_PRELOAD=$TERMUX/lib/libtermux-exec-ld-preload.so" \
+    'the spawned child gets the termux-exec preload'
+expect_missing "$out" "$SHIM" 'the shim is not passed to the spawned child'
+
+begin 'a bionic ELF child is classified from its PT_INTERP'
+if ((!BIONIC)); then
+    printf 'SKIP: no PT_INTERP support from %s\n' "$CC"
+else
+    # The host cannot run a bionic binary, so the environment it would receive
+    # is not observable; the shim logs the choice before the exec.
+    decision=$WORK/bionic.log
+    PREFIX="$TERMUX" LD_PRELOAD="$SHIM" FREEBUFF_SHIM_LOG="$decision" \
+        "$WORK/launcher" "$WORK/bionic-child" --probe >/dev/null 2>&1
+    expect_contains "$(cat "$decision" 2>/dev/null || true)" \
+        'bionic child gets the termux-exec preload' \
+        'the preload is chosen, not the shim'
+fi
+
+begin 'without termux-exec nothing unloadable is handed over'
+out=$(PREFIX_OVERRIDE=$WORK/no-termux run_launcher "$WORK/script-child" --probe)
+expect_status 0 $? 'launcher exits 0'
+expect_contains "$out" 'LD_PRELOAD=<unset>' 'LD_PRELOAD is dropped instead'
 
 begin 'a broker exec without configuration is left alone'
 out=$(LD_PRELOAD="$SHIM" FREEBUFF_SHIM_LOG="$LOG" \
@@ -121,13 +180,15 @@ out=$(LD_PRELOAD="$SHIM" FREEBUFF_SHIM_LOG="$LOG" \
 expect_status 0 $? 'launcher exits 0'
 expect_contains "$out" 'argv[1]=--terminal-command-broker' 'the broken exec is not made worse'
 expect_missing "$out" '--library-path' 'nothing is inserted without FREEBUFF_NATIVE_*'
-expect_contains "$out" 'LD_PRELOAD=<unset>' 'LD_PRELOAD is still stripped'
+expect_contains "$out" "LD_PRELOAD=$SHIM" 'the loader stays a glibc child'
 
 begin 'the shim explains what it did'
 log=$(cat "$LOG" 2>/dev/null || true)
 expect_contains "$log" 'rewrote broker exec through the loader' 'the rewrite is logged'
 expect_contains "$log" 'rewrote broker posix_spawn' 'the posix_spawn rewrite is logged'
 expect_contains "$log" 'broker exec left broken: missing config' 'the unconfigured case is logged'
+expect_contains "$log" 'bionic child gets the termux-exec preload' \
+    'the environment decision is logged'
 
 begin 'the exec trace confirms interposition'
 tracelog=$WORK/trace.log

@@ -27,8 +27,10 @@ export FREEBUFF_NATIVE_LIBDIR="$GLIBC_DIR/lib"
 export FREEBUFF_NATIVE_BINARY="\$HOME/.config/manicode/freebuff"
 # Upstream issue #1688: freebuff re-execs itself for its terminal-command broker
 # with process.execPath, which is the loader here, so that child dies before it
-# writes its result file.  The shim rewrites that one exec through the loader and
-# strips LD_PRELOAD from every child, so bionic tools (sh, git, rg) still start.
+# writes its result file.  The shim rewrites that one exec through the loader,
+# keeps itself in the glibc children (the broker included, so it repairs the
+# shells it starts) and gives bionic ones (sh, git, rg) Termux's termux-exec
+# preload back, so /usr/bin/env shebangs in npm scripts still resolve (#135).
 # Without it the CLI runs, but the agent has no shell.
 # The ELF check matters: Android's linker treats an unloadable LD_PRELOAD as
 # fatal (glibc only warns), so a truncated or foreign shim would take the CLI
