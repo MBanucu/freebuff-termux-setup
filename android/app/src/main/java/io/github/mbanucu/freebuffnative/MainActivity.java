@@ -1,6 +1,6 @@
 package io.github.mbanucu.freebuffnative;
 
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 
 import io.github.mbanucu.termux.setup.SetupActivity;
@@ -23,6 +23,9 @@ public final class MainActivity extends SetupActivity {
     /** Stable id for the host action; the framework compares it exactly. */
     private static final String HOST_ACTION_OPEN_FREEBUFF = "open_freebuff";
 
+    /** Stable id for the adb check and repair panel. */
+    private static final String HOST_ACTION_CHECK_ADB = "check_adb";
+
     @Override
     protected SetupAgent agent() {
         return new FreebuffAgent();
@@ -39,10 +42,17 @@ public final class MainActivity extends SetupActivity {
      */
     @Override
     protected List<SetupHostAction> hostActions() {
-        return Collections.singletonList(SetupHostAction.of(
-                HOST_ACTION_OPEN_FREEBUFF,
-                getString(R.string.action_open_freebuff),
-                getString(R.string.action_open_freebuff_description),
-                () -> startActivity(TerminalActivity.intent(this, FreebuffAgent.OPEN_COMMAND))));
+        return Arrays.asList(
+                SetupHostAction.of(
+                        HOST_ACTION_OPEN_FREEBUFF,
+                        getString(R.string.action_open_freebuff),
+                        getString(R.string.action_open_freebuff_description),
+                        () -> startActivity(
+                                TerminalActivity.intent(this, FreebuffAgent.OPEN_COMMAND))),
+                SetupHostAction.of(
+                        HOST_ACTION_CHECK_ADB,
+                        getString(R.string.action_check_adb),
+                        getString(R.string.action_check_adb_description),
+                        () -> AdbPanel.show(this)));
     }
 }
