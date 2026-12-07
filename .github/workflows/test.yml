@@ -58,9 +58,16 @@ jobs:
       # build) prints no summary and exits 0, which would make this gate green
       # without having tested the shim at all.  The runner has gcc, so require
       # the summary line.
+      # shell: bash is what makes the pipeline report the suite's status rather
+      # than tee's; the runner's default shell has no pipefail, so a failing
+      # suite would only be caught by the summary grep below.
       - name: Shim tests
+        shell: bash
         run: |
-          bash test/shim-test.sh | tee "$RUNNER_TEMP/shim.out"
+          if ! bash test/shim-test.sh | tee "$RUNNER_TEMP/shim.out"; then
+            echo "::error::the shim suite failed"
+            exit 1
+          fi
           if ! grep -qE '^[0-9]+ passed, 0 failed$' "$RUNNER_TEMP/shim.out"; then
             echo "::error::the shim suite skipped or had failures; it has to run on this runner"
             exit 1
