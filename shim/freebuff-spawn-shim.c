@@ -26,8 +26,10 @@
  * shim (the broker does, so it can repair the children it starts in turn),
  * while a bionic Termux binary (sh, git, rg, …) gets termux-exec's preload
  * back instead, so `/usr/bin/env` shebangs in npm scripts still resolve
- * (issue #135).  Nothing else is touched, and the freebuff binary itself stays
- * pristine.
+ * (issue #135).  A script is classified without reading its shebang (see
+ * child_runs_glibc), and a bare name handed to posix_spawnp is resolved through
+ * PATH before it is classified.  Nothing else is touched, and the freebuff
+ * binary itself stays pristine.
  *
  * Configuration comes from the wrapper's environment:
  *   FREEBUFF_NATIVE_LOADER   absolute path of the glibc loader
@@ -75,13 +77,20 @@ typedef int pid_t;
 #define O_RDONLY 0
 #define O_CREAT 0100
 #define O_APPEND 02000
+#define O_NONBLOCK 04000
+#define O_CLOEXEC 02000000
 #define SEEK_SET 0
+#define EINTR 4
+#define X_OK 1
+#define PATH_MAX 4096
 
 extern char **environ;
 extern void *malloc(size_t);
 extern void *dlsym(void *handle, const char *symbol);
 extern char *getenv(const char *);
 extern int open(const char *, int, ...);
+extern int access(const char *, int);
+extern int *__errno_location(void);
 extern ssize_t read(int, void *, size_t);
 extern ssize_t write(int, const void *, size_t);
 extern long lseek(int, long, int);
@@ -459,7 +468,12 @@ static int read_full(int fd, void *buffer, size_t length)
 
     while (done < length) {
         ssize_t n = read(fd, p + done, length - done);
-        if (n <= 0) return 0;
+        /* A signal must not turn a readable ELF into a bionic child. */
+        if (n < 0) {
+            if (*__errno_location() == EINTR) continue;
+            return 0;
+        }
+        if (n == 0) return 0;
         done += (size_t)n;
     }
     return 1;
@@ -469,7 +483,9 @@ static int read_full(int fd, void *buffer, size_t length)
  * Read an executable's PT_INTERP string, which names the loader the kernel will
  * use: Termux's `linker64` for a bionic binary, `ld-linux-…` for a glibc one.
  * Returns 0 for a script (the kernel resolves its shebang) or anything
- * unreadable; the caller then assumes bionic.
+ * unreadable; the caller then assumes bionic.  O_NONBLOCK keeps a FIFO or other
+ * non-regular path from blocking the agent inside its exec hook, and the header
+ * read still fails there rather than guessing.
  */
 static int elf_interpreter(const char *path, char *out, size_t capacity)
 {
@@ -484,7 +500,7 @@ static int elf_interpreter(const char *path, char *out, size_t capacity)
     out[0] = '\0';
     if (!path) return 0;
 
-    fd = open(path, O_RDONLY);
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) return 0;
     if (!read_full(fd, header, sizeof(header)) || header[0] != 0x7f ||
         header[1] != 'E' || header[2] != 'L' || header[3] != 'F' ||
@@ -537,8 +553,12 @@ static int has_bionic_interpreter(const char *interpreter)
  * is what lets them repair their own children — the broker is one of them, and
  * it is what starts the shell.  Bionic children cannot: Android's linker treats
  * an unloadable LD_PRELOAD as fatal where glibc only warns.  A script or an
- * unreadable file is treated as bionic, because whichever interpreter the
- * kernel runs for it is Termux's.
+ * unreadable file is treated as bionic without reading its shebang: the
+ * interpreter the kernel runs for a script is Termux's (`/usr/bin/env`,
+ * `/bin/sh`), and termux-exec's rewrite is what makes that shebang resolve at
+ * all.  The chain this cannot see — a shebang naming a glibc interpreter
+ * directly — is recorded as a limit in README.md.  Treating an unknown child as
+ * glibc would be the fatal direction, so the default stays bionic.
  */
 static int child_runs_glibc(const char *path)
 {
@@ -567,10 +587,43 @@ static char *termux_exec_preload(void)
     memcpy(value + LD_PRELOAD_PREFIX_LEN + prefix_len, TERMUX_EXEC_LIB,
            lib_len + 1);
 
-    fd = open(value + LD_PRELOAD_PREFIX_LEN, O_RDONLY);
+    fd = open(value + LD_PRELOAD_PREFIX_LEN, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return NULL;
     close(fd);
     return value;
+}
+
+/*
+ * posix_spawnp takes a bare file name and searches PATH itself, so classifying
+ * the name as given would always fall back to bionic.  Resolve it the way the
+ * spawn will: an executable entry under PATH, first match wins.  No match keeps
+ * the bionic default, which is where the exec fails anyway.
+ */
+static const char *resolve_in_path(const char *name, char *out, size_t capacity)
+{
+    const char *path;
+    size_t name_len;
+
+    if (!name || strrchr(name, '/')) return name;
+    path = getenv("PATH");
+    if (!path || !*path) return name;
+    name_len = strlen(name);
+
+    while (*path) {
+        const char *end = path;
+        size_t dir_len;
+
+        while (*end && *end != ':') end++;
+        dir_len = (size_t)(end - path);
+        if (dir_len > 0 && dir_len + 1 + name_len + 1 <= capacity) {
+            memcpy(out, path, dir_len);
+            out[dir_len] = '/';
+            memcpy(out + dir_len + 1, name, name_len + 1);
+            if (access(out, X_OK) == 0) return out;
+        }
+        path = *end ? end + 1 : end;
+    }
+    return name;
 }
 
 /*
@@ -701,11 +754,14 @@ int posix_spawnp(pid_t *pid, const char *file, const void *file_actions,
 {
     static posix_spawn_fn real;
     char **nenv;
+    char resolved[PATH_MAX];
+    const char *child;
 
     if (!real) real = (posix_spawn_fn)dlsym(RTLD_NEXT, "posix_spawnp");
     if (!real) return ENOSYS;
 
-    nenv = child_env(file, envp);
+    child = resolve_in_path(file, resolved, sizeof(resolved));
+    nenv = child_env(child, envp);
 
     if (is_loader(file, getenv(ENV_LOADER)) && has_broker_flag(argv)) {
         char **nargv = rewrite_argv(file, argv, getenv(ENV_LIBDIR),

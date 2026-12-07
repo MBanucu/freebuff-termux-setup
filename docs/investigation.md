@@ -182,8 +182,14 @@ child keeps the shim (the broker does, so it repairs the shells it starts),
 while a bionic child (`sh`, `git`, `rg`, …) gets
 `$PREFIX/lib/libtermux-exec-ld-preload.so` back instead, because the wrapper's
 `unset LD_PRELOAD` had taken Termux's shebang rewriting away from every spawned
-process (issue #135). Nothing else is intercepted, and the 136 MB binary is not
-touched. `CODEBUFF_RG_PATH` (above) covers ripgrep.
+process (issue #135). A child it cannot read as ELF64 (a script, a FIFO, a
+directory, a truncated file) counts as bionic, which is the safe direction —
+Android's linker aborts on an unloadable `LD_PRELOAD`, so the wrong guess there
+is fatal — and that means a shebang naming a glibc interpreter directly is not
+detected. A bare name handed to `posix_spawnp` is resolved through `PATH`
+first, and for a bionic child the whole `LD_PRELOAD` is replaced rather than
+extended. Nothing else is intercepted, and the 136 MB binary is not touched.
+`CODEBUFF_RG_PATH` (above) covers ripgrep.
 
 Build and install it with:
 

@@ -309,9 +309,12 @@ maintainer scripts parse.
 The shim suite compiles `shim/freebuff-spawn-shim.c` plus a launcher, a fake
 loader, a `linker64`-interpreter child and a stub `termux-exec` preload,
 preloads the shim, and checks the argv rewrite, the pass-through for ordinary
-execs, `posix_spawn`, that a glibc child keeps the shim while a bionic or script
-child gets `termux-exec`'s preload instead, and that a `SECCOMP_RET_TRAP` filter
-on `statx`/`pidfd_open` is turned into `ENOSYS` instead of killing the process.
+execs, `posix_spawn`, `posix_spawnp` with a bare name found through `PATH`, that
+a glibc child keeps the shim while a bionic or script child gets `termux-exec`'s
+preload instead, that a garbage, truncated, ELFCLASS32, directory or FIFO child
+falls back to bionic without blocking, that a bionic child's `LD_PRELOAD` is
+replaced rather than extended, and that a `SECCOMP_RET_TRAP` filter on
+`statx`/`pidfd_open` is turned into `ENOSYS` instead of killing the process.
 
 ## The loader bug, and the shim that fixes it
 
@@ -338,6 +341,24 @@ from every process freebuff starts: without it, `npm run build` found no `tsc`,
 `tsx` or `eslint`, since `#!/usr/bin/env node` has no `/usr/bin/env` on Android
 ([#135](https://github.com/MBanucu/freebuff-termux-setup/issues/135)). The
 wrapper also exports `CODEBUFF_RG_PATH`, which covers code search.
+
+The decision has to be conservative in one direction only. Handing the glibc
+shim to a bionic child is fatal (Android's linker refuses an unloadable
+`LD_PRELOAD`), while handing termux-exec's preload to a glibc child is fatal in
+the other direction, so anything the shim cannot read as ELF64 — a script, a
+FIFO, a directory, a truncated file — is treated as bionic. Two consequences are
+worth knowing:
+
+- A script is never classified by its shebang. The interpreter the kernel runs
+  for `#!/usr/bin/env node` or `#!/bin/sh` is Termux's whenever it exists at
+  all, so `termux-exec` is what makes the line resolve; a shebang that names a
+  glibc interpreter directly is not detected and gets the bionic preload.
+- A bare program name handed to `posix_spawnp` is resolved through `PATH` before
+  it is classified, so a glibc binary found that way keeps the shim. A name that
+  cannot be resolved stays bionic.
+
+For a bionic child `LD_PRELOAD` is replaced, not extended: any other entry was
+meant for the glibc parent and would be an object the child cannot load.
 
 On Android the same shim also bridges the app's seccomp policy. Bun 1.3.x calls
 `statx` (and a few newer syscalls) directly; Android answers those with
