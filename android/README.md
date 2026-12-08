@@ -83,8 +83,14 @@ fixtures and the installer's `xclip`/`wl-paste` shims are gone, and the "Open
 freebuff" terminal page took over. Image paste now happens through that page's
 Paste button.
 
-The 0.5.1 app is prepared in this tree; `android-v0.5.1`, signing and publishing
-remain manual maintainer steps. It adds ADB as a row of the readiness card and
+The 0.5.1 app was tagged `android-v0.5.1` at
+`21db3b17d74a8d86339535f4fad8356f95aa3408`; `freebuff-termux-setup-0.5.1.apk`
+has SHA-256
+`b14f2eed64c346de6b3ee760826582d58c2a46cf2795b2390880961d1eb642d4`, and the
+`android` and `test` gates are green in runs
+[47955662234](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47955662234)
+and [47955662270](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47955662270).
+It is signed with the same debug key as 0.5.0. It adds ADB as a row of the readiness card and
 a tile on the readiness details page: `Connect adb` opens the port only when it
 is pressed and the device's debugging allowance is remembered, so later launches
 reconnect without a prompt. adb writes Termux's `allow-external-apps` setting

@@ -2,9 +2,13 @@
 
 `io.github.mbanucu.freebuffnative.yml` is the metadata file for
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata), F-Droid's app repository.
-The 0.5.1 metadata is current. The 0.5.0 release is published: `android-v0.5.0`
-points at `fc3eea1761d596643cf13b736b946f5585c465a7`, while the recipe names
-the release-preparation squash
+The 0.5.1 metadata is current. The 0.5.1 release is published:
+`android-v0.5.1` points at
+`21db3b17d74a8d86339535f4fad8356f95aa3408`, while the recipe names the
+release-preparation squash `5a582fbef8198f8b553db634e2b5b4fc57be09e8`. The
+0.5.0 release is published as well: `android-v0.5.0` points at
+`fc3eea1761d596643cf13b736b946f5585c465a7`, while its recipe entry names the
+release-preparation squash
 `900c3698b79ec4d6e1aa1127e7683f49a4a714a3`. 0.4.1 is superseded. 0.4.0 and v1.3.0 used the retired
 Pages URL and are superseded. The 0.2.0 submission,
 [!60082](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60082), was closed
@@ -73,10 +77,11 @@ this.
 
 ## State
 
-The 0.5.1 recipe is current. Its `Builds` entry names the release-preparation
-squash `5a582fbef8198f8b553db634e2b5b4fc57be09e8`, which carries the 0.5.1 app
-tree. The tag commit only repoints that build entry, so it does not change the
-app.
+The 0.5.1 release is published. `android-v0.5.1` points at
+`21db3b17d74a8d86339535f4fad8356f95aa3408`; the recipe's `Builds` entry names
+the release-preparation squash
+`5a582fbef8198f8b553db634e2b5b4fc57be09e8`, which carries the 0.5.1 app tree.
+The tag commit only repoints that build entry, so it does not change the app.
 
 The 0.5.0 release is published. `android-v0.5.0` points at
 `fc3eea1761d596643cf13b736b946f5585c465a7`; the recipe's `Builds` entry still
@@ -163,8 +168,8 @@ glab api -X POST /projects/fdroid%2Ffdroiddata/merge_requests/<iid>/pipelines
 - `Builds.commit` must be a full 40-character commit hash, not the tag name:
   fdroiddata records the tree it reviewed, and a tag can move afterwards. For
   0.5.1 it is the release-preparation squash
-  `5a582fbef8198f8b553db634e2b5b4fc57be09e8`; the tag commit only repoints that
-  entry and leaves the app tree unchanged.
+  `5a582fbef8198f8b553db634e2b5b4fc57be09e8`; the tag commit
+  `21db3b1…` only repoints that entry and leaves the app tree unchanged.
   `bash test/android-test.sh` rejects a tag there.
 - `bash test/fdroid-metadata-test.sh` verifies the recipe's id, version, name,
   YAML shape and commit; `bash test/android-test.sh` verifies the rest of the
