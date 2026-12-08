@@ -9,7 +9,7 @@ why "get it on F-Droid" cannot mean "get the .deb on F-Droid".
 | Signed APT repository (GitHub Pages) | `pkg install freebuff-repo && pkg install freebuff-native` | live, both architectures, updates through `pkg` |
 | Release debs | `pkg install ./freebuff-native_<version>_<arch>.deb` | live on `v1.3.2` |
 | TUR | `pkg install freebuff-native` after `tur-repo` | recipe draft in `tur/`, request open at termux-user-repository/tur#3109 |
-| F-Droid | install an app, then set up Termux | the 0.5.0 app is tagged [`android-v0.5.0`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.0) and published; signed APK SHA-256 `8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`; the [android](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504550) and [test](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504660) tag runs are green; the 0.5.0 asset is signed with the build machine's debug key, which differs from 0.4.1, so uninstall 0.4.1 before installing it; 0.4.0 used the retired Pages URL and is superseded; the 0.2.0 submission [!60082](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60082) had a green pipeline but was closed by the maintainer under the three-month maintenance policy and is not being resubmitted; a local `fdroid build` of the 9.5.2 line passes ([verification](fdroid-verification.md)) |
+| F-Droid | install an app, then set up Termux | the 0.5.1 app is prepared in this tree; 0.5.0 remains the last published app, tagged [`android-v0.5.0`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.0) with signed APK SHA-256 `8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`; the [android](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504550) and [test](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/47693504660) tag runs are green; the 0.5.0 asset is signed with the build machine's debug key, which differs from 0.4.1, so uninstall 0.4.1 before installing it; 0.4.0 used the retired Pages URL and is superseded; the 0.2.0 submission [!60082](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/60082) had a green pipeline but was closed by the maintainer under the three-month maintenance policy and is not being resubmitted; a local `fdroid build` of the 9.5.2 line passes ([verification](fdroid-verification.md)) |
 | Upstream docs | a Termux line in freebuff's docs | comment on CodebuffAI/freebuff#1688; no PR yet |
 
 ## APT repository
@@ -109,11 +109,12 @@ app's accessible terminal: the program stays in Termux, and the app supplies the
 grid, footer keys and a Paste button that saves clipboard images where the
 Termux process can read them.
 
-The 0.5.0 app is tagged
+The 0.5.1 app is prepared in this tree; 0.5.0 is the last published app, tagged
 [`android-v0.5.0`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.0)
-at `fc3eea1761d596643cf13b736b946f5585c465a7` and published; its signed APK
+at `fc3eea1761d596643cf13b736b946f5585c465a7`; its signed APK
 SHA-256 is
-`8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`. That APK
+`8970552328db6d850d5119a577be80f9486aefebe2f55a84f6de5b5ae14bf898`. `android-v0.5.1`,
+signing and publishing are manual maintainer steps. The 0.5.0 APK
 is signed with the build machine's debug key, which differs from 0.4.1's, so
 0.4.1 has to be uninstalled before 0.5.0 is installed over it; F-Droid signs its
 own build. The 0.4.0 and v1.3.0 releases used the retired Pages path and are
@@ -167,7 +168,7 @@ superseded by 0.5.0 and 1.3.1. The 0.2.0 submission was closed and is not being 
   and can still write the fastlane stills (`--screenshots`).
 - A local `fdroid build` of the 9.5.2 / 9.9.2 line passes
   ([fdroid-verification.md](fdroid-verification.md)); that measurement predates
-  the 0.3.3 dependency set, so it is toolchain evidence, not a hash for this
+  the 0.5.1 dependency set, so it is toolchain evidence, not a hash for this
   tree.
 - Expect the reviewer to ask why this is an app rather than a script — the
   answer is consent, detection, status, and recovery when Termux blocks

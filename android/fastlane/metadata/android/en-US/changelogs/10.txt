@@ -1,0 +1,8 @@
+ADB moved out of the Setup page: the readiness card has an ADB row and the
+readiness details page an ADB tile. Press Connect adb to open the port and
+allow debugging once; later launches reconnect on their own. adb can also
+write Termux's allow-external-apps setting and grant RUN_COMMAND from the
+check's own tile, so a blocked setup no longer needs typing in Termux. The
+readiness card settles by itself after a repair.
+
+The app uses termux-setup-framework 0.5.1.
