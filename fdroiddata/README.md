@@ -2,8 +2,10 @@
 
 `io.github.mbanucu.freebuffnative.yml` is the metadata file for
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata), F-Droid's app repository.
-The 0.5.2 metadata is current. Its recipe names the release-preparation squash
-`02f61c5bd50fe19ff0b7a435cc54cb07edb94d35`. The 0.5.1 release is published:
+The 0.5.2 metadata is current. The 0.5.2 release is published: `android-v0.5.2`
+points at `76be807ace1dfdc24af81144162b60da17659cd0`, while the recipe names the
+release-preparation squash `02f61c5bd50fe19ff0b7a435cc54cb07edb94d35`. The 0.5.1
+release is published:
 `android-v0.5.1` points at
 `21db3b17d74a8d86339535f4fad8356f95aa3408`, while the recipe names the
 release-preparation squash `5a582fbef8198f8b553db634e2b5b4fc57be09e8`. The
@@ -78,9 +80,11 @@ this.
 
 ## State
 
-The 0.5.2 recipe is current. Its `Builds` entry names the release-preparation
-squash `02f61c5bd50fe19ff0b7a435cc54cb07edb94d35`, which carries the 0.5.2 app
-tree. The tag commit only repoints that entry, so it does not change the app.
+The 0.5.2 release is published. `android-v0.5.2` points at
+`76be807ace1dfdc24af81144162b60da17659cd0`; the recipe's `Builds` entry names
+the release-preparation squash
+`02f61c5bd50fe19ff0b7a435cc54cb07edb94d35`, which carries the 0.5.2 app tree.
+The tag commit only repoints that build entry, so it does not change the app.
 
 The 0.5.1 release is published. `android-v0.5.1` points at
 `21db3b17d74a8d86339535f4fad8356f95aa3408`; the recipe's `Builds` entry names

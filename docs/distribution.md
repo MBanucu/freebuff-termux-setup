@@ -109,7 +109,11 @@ app's accessible terminal: the program stays in Termux, and the app supplies the
 grid, footer keys and a Paste button that saves clipboard images where the
 Termux process can read them.
 
-The 0.5.1 app is tagged
+The 0.5.2 app is tagged
+[`android-v0.5.2`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.2)
+at `76be807ace1dfdc24af81144162b60da17659cd0` and published; its signed APK
+SHA-256 is
+`9c0b24c19b90983c21c79d5422594c9068e2e4b040e4154e8081fa2f78ae68ca`. The 0.5.1 app is tagged
 [`android-v0.5.1`](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.1)
 at `21db3b17d74a8d86339535f4fad8356f95aa3408` and published; its signed APK
 SHA-256 is
@@ -125,6 +129,13 @@ superseded by 0.5.0 and 1.3.1. The 0.2.0 submission was closed and is not being 
 
 - `android-v0.2.0` points at `35666ef91f2dac2f65ab259ca0fabb4fd87dbf44`; the
   tag's `android` and `test` runs are green.
+- `android-v0.5.2` points at `76be807ace1dfdc24af81144162b60da17659cd0` and is
+  [published](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.2);
+  its signed APK SHA-256 is
+  `9c0b24c19b90983c21c79d5422594c9068e2e4b040e4154e8081fa2f78ae68ca`, and the
+  `android` and `test` gates are green:
+  [48084216667](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/48084216667)
+  and [48084216551](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/48084216551).
 - `android-v0.5.1` points at `21db3b17d74a8d86339535f4fad8356f95aa3408`, is
   [published](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/android-v0.5.1),
   and its signed APK SHA-256 is
