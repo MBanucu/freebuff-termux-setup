@@ -2,9 +2,8 @@
 
 `io.github.mbanucu.freebuffnative.yml` is the metadata file for
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata), F-Droid's app repository.
-The 0.5.2 metadata is current. Its recipe names the release-preparation commit
-`93f5b53f9cea8888598917c321bc32b823cedbf5`; a follow-up repoints the entry at
-the squash on main before the tag. The 0.5.1 release is published:
+The 0.5.2 metadata is current. Its recipe names the release-preparation squash
+`02f61c5bd50fe19ff0b7a435cc54cb07edb94d35`. The 0.5.1 release is published:
 `android-v0.5.1` points at
 `21db3b17d74a8d86339535f4fad8356f95aa3408`, while the recipe names the
 release-preparation squash `5a582fbef8198f8b553db634e2b5b4fc57be09e8`. The
@@ -79,10 +78,9 @@ this.
 
 ## State
 
-The 0.5.2 metadata is current. Its `Builds` entry names the release-preparation
-commit `93f5b53f9cea8888598917c321bc32b823cedbf5`, which carries the 0.5.2 app
-tree. A follow-up repoints it at the squashed `main` commit before the tag, so
-the tag commit only moves that entry and leaves the app tree unchanged.
+The 0.5.2 recipe is current. Its `Builds` entry names the release-preparation
+squash `02f61c5bd50fe19ff0b7a435cc54cb07edb94d35`, which carries the 0.5.2 app
+tree. The tag commit only repoints that entry, so it does not change the app.
 
 The 0.5.1 release is published. `android-v0.5.1` points at
 `21db3b17d74a8d86339535f4fad8356f95aa3408`; the recipe's `Builds` entry names
@@ -174,8 +172,8 @@ glab api -X POST /projects/fdroid%2Ffdroiddata/merge_requests/<iid>/pipelines
   `git ls-remote --tags` before submitting.
 - `Builds.commit` must be a full 40-character commit hash, not the tag name:
   fdroiddata records the tree it reviewed, and a tag can move afterwards. For
-  0.5.2 it is the release-preparation commit
-  `93f5b53f9cea8888598917c321bc32b823cedbf5`; the tag commit only repoints that
+  0.5.2 it is the release-preparation squash
+  `02f61c5bd50fe19ff0b7a435cc54cb07edb94d35`; the tag commit only repoints that
   entry and leaves the app tree unchanged.
   `bash test/android-test.sh` rejects a tag there.
 - `bash test/fdroid-metadata-test.sh` verifies the recipe's id, version, name,
