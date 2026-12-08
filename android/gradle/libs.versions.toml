@@ -21,8 +21,8 @@ compileSdk = "35"
 minSdk = "24"
 targetSdk = "35"
 buildTools = "36.0.0"
-appVersionCode = "9"
-appVersionName = "0.5.0"
+appVersionCode = "10"
+appVersionName = "0.5.1"
 
 # Native terminal view, published from MBanucu/android-accessible-terminal.
 # 0.3.0 added the read-only terminal mode this app uses (setReadOnly, feed,

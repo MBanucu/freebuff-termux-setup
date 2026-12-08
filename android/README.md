@@ -5,7 +5,7 @@ the only shape an F-Droid listing can take: a small app that
 detects Termux, explains the download, asks for consent, and hands one command
 to Termux through `RUN_COMMAND`.
 
-**Status: builds and runs; 0.5.0 is the current app version.** CI compiles the
+**Status: builds and runs; 0.5.1 is the current app version.** CI compiles the
 APK and the test APK; the instrumentation test has run on an aarch64 device
 against a real Termux, and the screenshots in `fastlane/` come from that run.
 Post-merge CI also runs the Overview/Setup/menu, consent, About-version, check
@@ -83,6 +83,16 @@ fixtures and the installer's `xclip`/`wl-paste` shims are gone, and the "Open
 freebuff" terminal page took over. Image paste now happens through that page's
 Paste button.
 
+The 0.5.1 app is prepared in this tree; `android-v0.5.1`, signing and publishing
+remain manual maintainer steps. It adds ADB as a row of the readiness card and
+a tile on the readiness details page: `Connect adb` opens the port only when it
+is pressed and the device's debugging allowance is remembered, so later launches
+reconnect without a prompt. adb writes Termux's `allow-external-apps` setting
+and grants `RUN_COMMAND` from the tile of the check each one settles, and the
+readiness card settles by itself after a repair. The packaged framework is
+`termux-setup-framework` 0.5.1, whose compact tiles and per-check pages the ADB
+row uses.
+
 ## What it does
 
 - Runs the shared `termux-setup-framework` navigation shell: a hamburger menu
@@ -159,7 +169,7 @@ has four direct runtime dependencies, all pinned in
 
 | module | version | purpose |
 | --- | --- | --- |
-| `io.github.mbanucu:termux-setup-framework` | `0.3.4` | the `SetupAgent` recipe contract, the Overview/Setup/Tools/Help/About navigation shell, the day/night palette, the About version and support block, grouped contextual help, the consent/run/result/uninstall screens, the Termux preflight and transport, the diagnostics dialog, the merged status-only check Result card, and the centred 600dp content column with the drawer menu |
+| `io.github.mbanucu:termux-setup-framework` | `0.5.1` | the `SetupAgent` recipe contract, the Overview/Setup/Tools/Help/About navigation shell, the day/night palette, the About version and support block, grouped contextual help, the consent/run/result/uninstall screens, the Termux preflight and transport, the diagnostics dialog, the merged status-only check Result card, the centred 600dp content column with the drawer menu, and the 0.5.x compact tiles with per-check pages and host checks |
 | `io.github.mbanucu:android-accessible-terminal` | `0.6.3` | the terminal view: the live grid and the read-only result pane, selection copy, accessibility rows, drag-to-scroll history, and `TerminalWithExtraKeys`, the terminal and its two-row grid as the page this app shows |
 | `io.github.mbanucu:termux-run-command` | `0.1.0` | the RUN_COMMAND intent builder the terminal page starts Freebuff with |
 | `io.github.mbanucu:termux-result` | `0.1.0` | the result contract the RUN_COMMAND module is built on |

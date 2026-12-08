@@ -127,6 +127,15 @@ Builds:
     output: app/build/outputs/apk/release/*.apk
     prebuild: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
 
+  - versionName: 0.5.1
+    versionCode: 10
+    commit: 8b669c72547fba0e0c56f4915337ee6ffd6e567e
+    subdir: android
+    gradle:
+      - yes
+    output: app/build/outputs/apk/release/*.apk
+    prebuild: sdkmanager 'platforms;android-35' 'build-tools;36.0.0'
+
 MaintainerNotes: |-
   This repository ships two artefacts: the Termux package (tags `v*`, e.g.
   v1.1.0) and this app (tags `android-v*`). Version checks are manual on
@@ -142,7 +151,7 @@ MaintainerNotes: |-
   Termux, not by this app. If a reviewer reads the permission list, that is
   why.
 
-  The runtime dependencies are io.github.mbanucu:termux-setup-framework:0.3.4
+  The runtime dependencies are io.github.mbanucu:termux-setup-framework:0.5.1
   (GPL-3.0-or-later), which owns the shared Overview/Setup/Tools/Help/About
   navigation shell, the consent/run/result/uninstall screens, the preflight and
   the Termux transport, replays the streamed PTY on the result page, and uses
@@ -157,5 +166,5 @@ MaintainerNotes: |-
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 0.5.0
-CurrentVersionCode: 9
+CurrentVersion: 0.5.1
+CurrentVersionCode: 10
