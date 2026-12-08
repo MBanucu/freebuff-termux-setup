@@ -2,7 +2,9 @@
 
 `io.github.mbanucu.freebuffnative.yml` is the metadata file for
 [fdroiddata](https://gitlab.com/fdroid/fdroiddata), F-Droid's app repository.
-The 0.5.1 metadata is current. The 0.5.1 release is published:
+The 0.5.2 metadata is current. Its recipe names the release-preparation commit
+`93f5b53f9cea8888598917c321bc32b823cedbf5`; a follow-up repoints the entry at
+the squash on main before the tag. The 0.5.1 release is published:
 `android-v0.5.1` points at
 `21db3b17d74a8d86339535f4fad8356f95aa3408`, while the recipe names the
 release-preparation squash `5a582fbef8198f8b553db634e2b5b4fc57be09e8`. The
@@ -77,6 +79,11 @@ this.
 
 ## State
 
+The 0.5.2 metadata is current. Its `Builds` entry names the release-preparation
+commit `93f5b53f9cea8888598917c321bc32b823cedbf5`, which carries the 0.5.2 app
+tree. A follow-up repoints it at the squashed `main` commit before the tag, so
+the tag commit only moves that entry and leaves the app tree unchanged.
+
 The 0.5.1 release is published. `android-v0.5.1` points at
 `21db3b17d74a8d86339535f4fad8356f95aa3408`; the recipe's `Builds` entry names
 the release-preparation squash
@@ -150,7 +157,7 @@ glab api -X POST /projects/fdroid%2Ffdroiddata/merge_requests/<iid>/pipelines
 
 ## After it is merged
 
-- `fdroid build io.github.mbanucu.freebuffnative:10` reproduces the build locally.
+- `fdroid build io.github.mbanucu.freebuffnative:11` reproduces the build locally.
 - Bump `Builds`, `CurrentVersion` and `CurrentVersionCode` in the YAML together
   with the next `android-v*` tag, and replace `Builds.commit` with that tag's
   commit hash; that is the whole update.
@@ -163,13 +170,13 @@ glab api -X POST /projects/fdroid%2Ffdroiddata/merge_requests/<iid>/pipelines
 - The tag must exist on GitHub and point at a commit that builds. The 0.2.0
   release used `android-v0.2.0`; `android-v0.5.0` is the published tag for the
   0.5.0 entry and points at `fc3eea1761d596643cf13b736b946f5585c465a7`, and
-  `android-v0.5.1` is created for the prepared 0.5.1 entry. Check
+  `android-v0.5.2` is created for the prepared 0.5.2 entry. Check
   `git ls-remote --tags` before submitting.
 - `Builds.commit` must be a full 40-character commit hash, not the tag name:
   fdroiddata records the tree it reviewed, and a tag can move afterwards. For
-  0.5.1 it is the release-preparation squash
-  `5a582fbef8198f8b553db634e2b5b4fc57be09e8`; the tag commit
-  `21db3b1…` only repoints that entry and leaves the app tree unchanged.
+  0.5.2 it is the release-preparation commit
+  `93f5b53f9cea8888598917c321bc32b823cedbf5`; the tag commit only repoints that
+  entry and leaves the app tree unchanged.
   `bash test/android-test.sh` rejects a tag there.
 - `bash test/fdroid-metadata-test.sh` verifies the recipe's id, version, name,
   YAML shape and commit; `bash test/android-test.sh` verifies the rest of the
