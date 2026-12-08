@@ -129,7 +129,7 @@ Builds:
 
   - versionName: 0.5.1
     versionCode: 10
-    commit: 8b669c72547fba0e0c56f4915337ee6ffd6e567e
+    commit: 5a582fbef8198f8b553db634e2b5b4fc57be09e8
     subdir: android
     gradle:
       - yes

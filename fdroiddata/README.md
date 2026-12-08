@@ -74,9 +74,9 @@ this.
 ## State
 
 The 0.5.1 recipe is current. Its `Builds` entry names the release-preparation
-commit `8b669c72547fba0e0c56f4915337ee6ffd6e567e`, which carries the 0.5.1 app
-tree. A follow-up repoints it at the squashed `main` commit before the tag, so
-the tag commit only moves that entry and leaves the app tree unchanged.
+squash `5a582fbef8198f8b553db634e2b5b4fc57be09e8`, which carries the 0.5.1 app
+tree. The tag commit only repoints that build entry, so it does not change the
+app.
 
 The 0.5.0 release is published. `android-v0.5.0` points at
 `fc3eea1761d596643cf13b736b946f5585c465a7`; the recipe's `Builds` entry still
@@ -162,8 +162,8 @@ glab api -X POST /projects/fdroid%2Ffdroiddata/merge_requests/<iid>/pipelines
   `git ls-remote --tags` before submitting.
 - `Builds.commit` must be a full 40-character commit hash, not the tag name:
   fdroiddata records the tree it reviewed, and a tag can move afterwards. For
-  0.5.1 it is the release-preparation commit
-  `8b669c72547fba0e0c56f4915337ee6ffd6e567e`; the tag commit only repoints that
+  0.5.1 it is the release-preparation squash
+  `5a582fbef8198f8b553db634e2b5b4fc57be09e8`; the tag commit only repoints that
   entry and leaves the app tree unchanged.
   `bash test/android-test.sh` rejects a tag there.
 - `bash test/fdroid-metadata-test.sh` verifies the recipe's id, version, name,
