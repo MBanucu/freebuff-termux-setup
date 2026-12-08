@@ -14,7 +14,7 @@ import io.github.mbanucu.termux.setup.SetupHostAction;
 import io.github.mbanucu.termux.setup.SetupHostCheck;
 
 /**
- * The ADB check, drawn as one row of the Termux readiness card.
+ * The ADB check, drawn as its own card on Overview and Setup.
  *
  * <p>adb over loopback can do two repairs the card's Termux commands cannot:
  * it can write {@code allow-external-apps} into Termux's private home, and it
@@ -65,7 +65,7 @@ final class AdbReadiness {
 
     /**
      * @param activity the activity that owns the card
-     * @param refresh rebuilds the readiness card; usually
+     * @param refresh rebuilds the pages; usually
      *     {@code SetupActivity#refreshHostChecks()}
      */
     AdbReadiness(Activity activity, Runnable refresh, Runnable settle) {
@@ -75,11 +75,11 @@ final class AdbReadiness {
     }
 
     /**
-     * The readiness row, and the card that carries the connect button.
+     * The check, and the card that carries the connect button.
      *
-     * <p>Nothing touches the adb port until the user asks: the row starts out
-     * as "not connected" and the ADB card under the readiness card on the
-     * Overview offers {@code Connect adb}. Opening the app therefore never
+     * <p>Nothing touches the adb port until the user asks: the check starts out
+     * as "not connected" and the ADB card under the readiness card on Overview
+     * and Setup offers {@code Connect adb}. Opening the app therefore never
      * raises the device's "Allow USB debugging?" prompt.
      */
     SetupHostCheck check() {

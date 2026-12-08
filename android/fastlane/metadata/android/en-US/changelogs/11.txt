@@ -1,0 +1,6 @@
+ADB now has its own card on both Overview and Setup. It is no longer listed as a
+row inside Termux readiness, because adb is not a Termux requirement. Tapping the
+card opens the ADB page with Connect adb and the last result, and Back returns to
+the page that opened it.
+
+The app uses termux-setup-framework 0.5.2.

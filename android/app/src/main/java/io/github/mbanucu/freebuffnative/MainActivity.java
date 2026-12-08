@@ -64,14 +64,14 @@ public final class MainActivity extends SetupActivity {
     }
 
     /**
-     * Adds the adb check to the Termux readiness card.
+     * Adds the adb check as its own card.
      *
      * <p>adb is how this app can repair Termux's private settings without the
-     * user typing in Termux, so the check sits with the readiness checks it
-     * repairs: a row in the same card, and its own tile on the readiness
-     * details page while a session is still needed. Nothing connects until the
-     * user presses {@code Connect adb}, so opening the app never raises the
-     * device's debugging prompt.
+     * user typing in Termux, but it is not part of Termux readiness. The check
+     * gets its own card on Overview and Setup, with its own page for
+     * {@code Connect adb} and the result. Nothing connects until the user
+     * presses it, so opening the app never raises the device's debugging
+     * prompt.
      */
     @Override
     protected List<SetupHostCheck> hostChecks() {

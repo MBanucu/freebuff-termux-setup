@@ -6,7 +6,7 @@
     <string name="action_open_freebuff">Open freebuff</string>
     <string name="action_open_freebuff_description">Run the Freebuff TUI in this app\'s accessible terminal</string>
 
-    <!-- The adb readiness check, drawn as a row of the Termux readiness card. -->
+    <!-- The adb check, drawn as its own card on Overview and Setup. -->
     <string name="adb_title">ADB</string>
     <string name="adb_not_checked">Not connected. Press Connect adb to open the port; the device then asks to allow this app for debugging.</string>
     <string name="adb_connect">Connect adb</string>

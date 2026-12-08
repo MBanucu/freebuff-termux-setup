@@ -21,8 +21,8 @@ compileSdk = "35"
 minSdk = "24"
 targetSdk = "35"
 buildTools = "36.0.0"
-appVersionCode = "10"
-appVersionName = "0.5.1"
+appVersionCode = "11"
+appVersionName = "0.5.2"
 
 # Native terminal view, published from MBanucu/android-accessible-terminal.
 # 0.3.0 added the read-only terminal mode this app uses (setReadOnly, feed,
@@ -49,8 +49,9 @@ android-accessible-terminal = "0.6.3"
 # card with no raw pane, and returns a check result to the page that started it.
 # 0.4.0 adds SetupHostCheck and refreshHostChecks(), so a host can put its own
 # readiness check, with its repairs, in the same card as the Termux rows; this
-# app's adb check uses them.
-termux-setup-framework = "0.5.1"
+# app's adb check uses them. 0.5.2 draws a check's own card on Setup as well as
+# Overview, so a check with a tile is no longer a row in the Termux card.
+termux-setup-framework = "0.5.2"
 
 # Termux RUN_COMMAND transport, published from MBanucu/termux-adb-bridge.
 # The framework uses it transitively; the terminal page needs it directly
