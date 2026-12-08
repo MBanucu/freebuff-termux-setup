@@ -102,7 +102,14 @@ row uses.
 The 0.5.2 app keeps ADB out of Termux readiness. The packaged framework
 `termux-setup-framework` 0.5.2 draws the ADB check as its own card on Setup as
 well as Overview, and only checks made with `withoutTile()` stay readiness rows.
-Back from the ADB page returns to the page that opened it.
+Back from the ADB page returns to the page that opened it. It was tagged
+`android-v0.5.2` at `76be807ace1dfdc24af81144162b60da17659cd0` and published;
+`freebuff-termux-setup-0.5.2.apk` has SHA-256
+`9c0b24c19b90983c21c79d5422594c9068e2e4b040e4154e8081fa2f78ae68ca`, and the
+`android` and `test` gates are green in runs
+[48084216667](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/48084216667)
+and [48084216551](https://github.com/MBanucu/freebuff-termux-setup/actions/runs/48084216551).
+It is signed with the same debug key as 0.5.0 and 0.5.1.
 
 ## What it does
 
