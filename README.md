@@ -201,6 +201,12 @@ It is manual-only, from any branch: GitHub requires the workflow file on the
 default branch before it can be dispatched, and `--ref` then selects the tree
 that is recorded. The recording is diagnostic evidence, not a release gate.
 
+The newest take is also uploaded to the rolling [`setup-recording`
+prerelease](https://github.com/MBanucu/freebuff-termux-setup/releases/tag/setup-recording)
+as `freebuff-setup.mp4`. That link plays in the browser, where an artifact has
+to be downloaded and unzipped first; each run replaces the asset, so the URL
+stays the same. The artifact keeps the per-run copy.
+
 ## Why it does not just run
 
 The npm package is a launcher that unpacks a ~136 MB standalone Bun executable,
