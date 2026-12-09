@@ -171,6 +171,22 @@ jobs:
           fi
           echo "$AGENT_PACKAGE is not installed"
 
+      # The recorder films the whole screen, so the MP4 begins on whatever the
+      # phone showed before the run - here the runner's Termux window, with
+      # whatever text-selection dialog a previous job left open. Close those
+      # and go to the launcher, so the first frame is the app being launched.
+      - name: Clear the screen before recording
+        run: |
+          set -euo pipefail
+          for _ in 1 2; do
+            adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+            sleep 1
+          done
+          adb shell input keyevent KEYCODE_HOME
+          sleep 2
+          adb shell dumpsys window | tr -d '\r' \
+            | sed -n 's/.*mCurrentFocus=//p' | head -1
+
       # One instrumentation method, one screenstream run. test/android-e2e.py
       # starts the recording before `am instrument`, so the MP4 begins with the
       # app launching and ends on the verified Overview.
