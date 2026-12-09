@@ -107,9 +107,12 @@ public final class SetupRecordingTest {
 
         // Start: the app stays in front and streams Termux's output.
         Scrolling.click(device, By.res(FRAMEWORK + "setup_primary"));
-        assertTrue("the run page shows the live terminal",
-                device.wait(Until.hasObject(By.res(FRAMEWORK + "setup_terminal")),
-                        SHORT));
+        // The terminal is a custom view with virtual accessibility children, so
+        // its own id is not a node UI Automator can find; the run page's
+        // subtitle is. The output itself is what the recording shows.
+        assertTrue("the run page streams the command",
+                device.wait(Until.hasObject(
+                        By.textContains("Running in Termux")), SHORT));
         hold(3_000);
 
         // The real install. The terminal keeps changing until it exits.
