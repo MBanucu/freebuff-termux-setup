@@ -1,0 +1,211 @@
+name: setup-recording
+
+# The setup flow as one MP4, and nothing else.
+#
+# The emulator and arm64 jobs already record their instrumentation runs, but
+# those recordings are the test suite: several methods, each starting from its
+# own state, with the install often done out of band. This workflow exists to
+# show the one thing a new user does - open the app on a phone with no agent,
+# install it, and see it verified - as a single continuous take.
+#
+# It runs on the real aarch64 phone runner for the same reason the install
+# needs one: the app sends the recipe's real install command to Termux, and on
+# x86_64 there is no freebuff-native to install. The job removes an existing
+# package first, so the recording starts from a clean state; the assertion in
+# SetupRecordingTest fails rather than record a reinstall under an install
+# story.
+#
+# Manual dispatch only, from any branch or tag. GitHub requires the workflow
+# file to exist on the default branch before it can be dispatched; `--ref`
+# then chooses the tree that is recorded. The recording is diagnostic evidence,
+# not a release gate.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two recordings at once: they would both drive the one phone screen.
+# A run that is already recording is allowed to finish.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  SCREENSTREAM_VERSION: '0.6.2'
+  SCREENSTREAM_SHA256: 7e579d9e6e14ba20e5ab898544121322529c95bf87b9eb1f74a2e9064e10f3f7
+  SCREENSTREAM_URL: https://github.com/MBanucu/screenstream/releases/download/v0.6.2/screenstream-0.6.2.apk
+  AGENT_PACKAGE: freebuff-native
+  RECORDING: out/setup-recording
+
+jobs:
+  record:
+    name: setup flow (arm64 recording)
+    # The label is the device. If the phone is offline the job stays queued -
+    # blocked, never green - which is the intended signal.
+    runs-on: [self-hosted, termux]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      # Exactly one transport, chosen here and exported as ANDROID_SERIAL. The
+      # phone's own adbd can be listed twice after a wireless session, and a
+      # bare adb call then fails with "more than one device". Restarting the
+      # server clears the stale entries; this step refuses if one is still
+      # there instead of letting the suite pick a serial at random.
+      - name: Require one aarch64 device
+        run: |
+          set -euo pipefail
+          adb kill-server >/dev/null 2>&1 || true
+          adb start-server
+          adb devices -l
+          serial=$(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
+          count=$(printf '%s\n' "$serial" | grep -c . || true)
+          if [ "$count" -ne 1 ]; then
+            echo "::error::expected exactly one authorised adb device, got $count"
+            exit 1
+          fi
+          abi=$(adb -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+          model=$(adb -s "$serial" shell getprop ro.product.model | tr -d '\r')
+          if [ "$abi" != arm64-v8a ]; then
+            echo "::error::$model reports abi '$abi'; this recording needs an arm64 device"
+            exit 1
+          fi
+          echo "ANDROID_SERIAL=$serial" >>"$GITHUB_ENV"
+          echo "recording on $model ($serial, $abi)"
+
+      # A UI suite cannot run behind the keyguard: the app is running, but every
+      # click lands on the lock screen. Wake the phone and hold it awake for the
+      # whole job. A PIN is only needed if a swipe does not dismiss the keyguard;
+      # set the DEVICE_PIN secret in that case, otherwise the step fails here
+      # instead of recording a black screen.
+      - name: Wake and unlock the device
+        env:
+          DEVICE_PIN: ${{ secrets.DEVICE_PIN }}
+        run: |
+          set -euo pipefail
+
+          keyguard() {
+            adb shell dumpsys window | tr -d '\r' \
+              | sed -n 's/.*mDreamingLockscreen=\([a-z]*\).*/\1/p' | head -1
+          }
+
+          setsid nohup bash -c 'while :; do adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1; sleep 15; done' \
+            >/dev/null 2>&1 &
+          echo $! >"$RUNNER_TEMP/keepawake.pid"
+
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+          adb shell input keyevent 82
+          sleep 1
+
+          if [ "$(keyguard)" != false ]; then
+            size=$(adb shell wm size | tr -d '\r' \
+              | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+            read -r width height <<<"${size:-1080 1920}"
+            adb shell input swipe "$((width / 2))" "$((height * 8 / 10))" \
+              "$((width / 2))" "$((height * 28 / 100))" 200
+            sleep 2
+          fi
+
+          if [ "$(keyguard)" != false ]; then
+            if [ -z "${DEVICE_PIN:-}" ]; then
+              echo "::error::the keyguard is up and no DEVICE_PIN secret is set"
+              exit 1
+            fi
+            adb shell input text "$DEVICE_PIN"
+            adb shell input keyevent 66
+            for _ in $(seq 1 10); do
+              [ "$(keyguard)" = false ] && break
+              sleep 1
+            done
+          fi
+
+          if [ "$(keyguard)" != false ]; then
+            echo "::error::the device is still locked (mDreamingLockscreen=$(keyguard))"
+            exit 1
+          fi
+          echo "device is awake and unlocked"
+
+      # The recorder is the pinned screenstream client and APK, exactly as the
+      # emulator job uses them. The phone has its own ffmpeg, which the client
+      # uses to extract the mark frames the run verifies.
+      - name: Install the recorder
+        run: |
+          set -euo pipefail
+          client="$RUNNER_TEMP/screenstream-client"
+          python3 -m venv --system-site-packages "$client"
+          "$client/bin/pip" install --quiet --disable-pip-version-check \
+            "screenstream-client==$SCREENSTREAM_VERSION"
+          "$client/bin/python" -c 'import screenstream_client'
+
+          apk="$RUNNER_TEMP/screenstream-$SCREENSTREAM_VERSION.apk"
+          curl -fsSL --retry 3 --connect-timeout 20 -o "$apk" "$SCREENSTREAM_URL"
+          echo "$SCREENSTREAM_SHA256  $apk" | sha256sum -c -
+          echo "SCREENSTREAM_APK=$apk" >>"$GITHUB_ENV"
+          echo "RECORDER_PYTHON=$client/bin/python" >>"$GITHUB_ENV"
+
+      - name: Build the app and test APKs
+        run: bash tools/termux-build.sh assembleDebug assembleDebugAndroidTest
+
+      # The recording must start where a new user starts: with no agent. The
+      # app's own check reports "Not installed" and the test asserts that, so a
+      # failure here is caught before the video is believed.
+      - name: Start from a clean state
+        run: |
+          set -euo pipefail
+          if dpkg -s "$AGENT_PACKAGE" >/dev/null 2>&1; then
+            echo "removing $AGENT_PACKAGE so the recording starts uninstalled"
+            pkg uninstall -y "$AGENT_PACKAGE"
+          fi
+          if dpkg -s "$AGENT_PACKAGE" >/dev/null 2>&1; then
+            echo "::error::$AGENT_PACKAGE is still installed; the recording would show a reinstall"
+            exit 1
+          fi
+          echo "$AGENT_PACKAGE is not installed"
+
+      # One instrumentation method, one screenstream run. test/android-e2e.py
+      # starts the recording before `am instrument`, so the MP4 begins with the
+      # app launching and ends on the verified Overview.
+      - name: Record the setup flow
+        run: |
+          set -euo pipefail
+          "$RECORDER_PYTHON" test/android-e2e.py --require-device \
+            --serial "$ANDROID_SERIAL" \
+            --only io.github.mbanucu.freebuffnative.SetupRecordingTest \
+            --instrument-timeout 1800 \
+            --run-dir "$RECORDING" \
+            --screenstream-apk "$SCREENSTREAM_APK"
+          test -s "$RECORDING/screen.mp4" || {
+            echo "::error::the run produced no screen.mp4"
+            exit 1
+          }
+
+      - name: Stop the keep-awake loop
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/keepawake.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/keepawake.pid")" 2>/dev/null || true
+            rm -f "$RUNNER_TEMP/keepawake.pid"
+          fi
+
+      - name: Upload the recorded setup flow (MP4)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: freebuff-setup-mp4
+          path: ${{ env.RECORDING }}/screen.mp4
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Point at the recording
+        if: always()
+        run: |
+          echo "### setup recording" >>"$GITHUB_STEP_SUMMARY"
+          echo "" >>"$GITHUB_STEP_SUMMARY"
+          echo "The MP4 is the \`freebuff-setup-mp4\` artifact: the app installing" \
+            "and verifying freebuff in one continuous take." >>"$GITHUB_STEP_SUMMARY"
+          echo "" >>"$GITHUB_STEP_SUMMARY"
+          echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            >>"$GITHUB_STEP_SUMMARY"

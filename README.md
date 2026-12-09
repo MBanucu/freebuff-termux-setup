@@ -26,6 +26,7 @@ upstream binary, on the Android kernel, with no proot and no ptrace.
 | `test/tur-test.sh` | runs the TUR recipe's install step against a throwaway prefix |
 | `.github/workflows/test.yml` | syntax, ShellCheck, tests and packaging on x86_64 and arm64 |
 | `.github/workflows/emulator-e2e.yml` | post-merge x86_64 emulator job: Termux, the package and the app tests |
+| `.github/workflows/setup-recording.yml` | manual, any branch: the app's setup flow as one MP4 on the arm64 phone |
 | `.github/workflows/host-runtime.yml` | main/PR x86_64 host runtime proof with a version+index-keyed cache |
 | `.github/workflows/android.yml` | PR debug build and `F-Droid metadata`, plus the `Termux smoke build` on the self-hosted phone runner |
 | `.github/workflows/apt-repo.yml` | builds both architectures, signs and publishes the APT repository |
@@ -183,6 +184,22 @@ bash ci/emulator-e2e.sh               # full run against an already-booted AVD
 A full run materializes the payload cache on the host when it is missing; the
 workflow restores the same directory from `actions/cache@v6` before booting the
 AVD.
+
+### The setup recording
+
+`.github/workflows/setup-recording.yml` is a manual workflow whose only output
+is `freebuff-setup-mp4`: the app's setup flow in one continuous take. It runs on
+the arm64 phone runner because the install is real - the app sends
+`freebuff-native`'s install command to Termux, waits for it and then verifies
+the result. The job removes an existing package first, and
+`SetupRecordingTest` fails if the Overview still reports an installed agent, so
+the video always starts where a new user starts: Overview, Setup, consent, the
+live install, the merged result and the verified status. `test/android-e2e.py
+--only` runs that one method under screenstream and nothing else.
+
+It is manual-only, from any branch: GitHub requires the workflow file on the
+default branch before it can be dispatched, and `--ref` then selects the tree
+that is recorded. The recording is diagnostic evidence, not a release gate.
 
 ## Why it does not just run
 
