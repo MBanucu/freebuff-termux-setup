@@ -20,9 +20,9 @@ on:
   workflow_dispatch:
     inputs:
       native_check:
-        description: 'Run the x86_64 freebuff-native check (required on push; a default dispatch skips it)'
+        description: 'Run the x86_64 freebuff-native install check (required on push; manual dispatch runs it by default)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -42,9 +42,10 @@ jobs:
     timeout-minutes: 60
     env:
       EMULATOR_OUT: ${{ github.workspace }}/out/emulator
-      # Push always requires the complete x86_64 check. A default
-      # workflow_dispatch may stay opt-in; native_check=true is required too.
-      NATIVE_CHECK: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.native_check != 'true') && 'skip' || 'required' }}
+      # Push always requires the complete x86_64 check, and a manual dispatch
+      # runs it by default so the recorded flow is an install run. Passing
+      # native_check=false is the explicit opt-out for a UI-only dispatch.
+      NATIVE_CHECK: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.native_check == 'false') && 'skip' || 'required' }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
