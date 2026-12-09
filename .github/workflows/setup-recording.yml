@@ -155,11 +155,17 @@ jobs:
       - name: Start from a clean state
         run: |
           set -euo pipefail
-          if dpkg -s "$AGENT_PACKAGE" >/dev/null 2>&1; then
+          # `dpkg -s` still succeeds for "deinstall ok config-files", so ask
+          # for the status the app's own check reads.
+          installed() {
+            dpkg-query -W -f='${Status}' "$AGENT_PACKAGE" 2>/dev/null \
+              | grep -q 'install ok installed'
+          }
+          if installed; then
             echo "removing $AGENT_PACKAGE so the recording starts uninstalled"
             pkg uninstall -y "$AGENT_PACKAGE"
           fi
-          if dpkg -s "$AGENT_PACKAGE" >/dev/null 2>&1; then
+          if installed; then
             echo "::error::$AGENT_PACKAGE is still installed; the recording would show a reinstall"
             exit 1
           fi
