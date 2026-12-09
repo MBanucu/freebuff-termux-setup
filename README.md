@@ -135,6 +135,8 @@ step targets <=240 s cold and <=60 s warm with the cache.
 The run is recorded with screenstream: the MP4, `run.json`, the UI
 event/snapshot files and one frame per test are kept in
 `out/emulator/screenstream` and uploaded with the rest of the evidence.  The
+MP4 is also uploaded by itself as the `freebuff-setup-flow-mp4` artifact, so
+the recorded setup flow can be watched without unpacking the evidence bundle.  The
 suite includes `SetupFlowTest`, which drives the Overview/Setup/Tools/Help
 pages, the consent screen, the About/version block and a real `--check` that
 renders the merged Result card.  The shared framework's own instrumentation
