@@ -20,9 +20,9 @@ on:
   workflow_dispatch:
     inputs:
       native_check:
-        description: 'Run the x86_64 freebuff-native check (required on push; a default dispatch skips it)'
+        description: 'Run the x86_64 freebuff-native install check (required on push; manual dispatch runs it by default)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -42,9 +42,10 @@ jobs:
     timeout-minutes: 60
     env:
       EMULATOR_OUT: ${{ github.workspace }}/out/emulator
-      # Push always requires the complete x86_64 check. A default
-      # workflow_dispatch may stay opt-in; native_check=true is required too.
-      NATIVE_CHECK: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.native_check != 'true') && 'skip' || 'required' }}
+      # Push always requires the complete x86_64 check, and a manual dispatch
+      # runs it by default so the recorded flow is an install run. Passing
+      # native_check=false is the explicit opt-out for a UI-only dispatch.
+      NATIVE_CHECK: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.native_check == 'false') && 'skip' || 'required' }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
@@ -233,6 +234,20 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # The recording as its own artifact, so the flow can be watched without
+      # unpacking the full evidence bundle. screenstream writes screen.mp4 in
+      # the run folder; a run that failed before the recorder started has no
+      # file, which warn reports without failing the job a second time.
+      - name: Upload the recorded setup flow (MP4)
+        id: setup-flow-mp4
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: freebuff-setup-flow-mp4
+          path: out/emulator/screenstream/screen.mp4
+          if-no-files-found: warn
+          retention-days: 7
+
       # A failing job gets one click from the summary to the artifact; the
       # recording is the first thing to open when a test failed.
       - name: Point at the screenstream run
@@ -240,9 +255,15 @@ jobs:
         run: |
           echo "### screenstream run" >>"$GITHUB_STEP_SUMMARY"
           echo "" >>"$GITHUB_STEP_SUMMARY"
-          echo "The MP4, \`run.json\`, UI files and per-test frames are in the" \
+          echo "The MP4 alone is in the \`freebuff-setup-flow-mp4\` artifact;" \
+            "\`run.json\`, the UI files and per-test frames are in the" \
             "\`emulator-e2e-${GITHUB_RUN_ID}\` artifact." >>"$GITHUB_STEP_SUMMARY"
           echo "" >>"$GITHUB_STEP_SUMMARY"
+          if [ -n "${{ steps.setup-flow-mp4.outputs.artifact-url }}" ]; then
+            echo "[Download the recorded flow (MP4)](${{ steps.setup-flow-mp4.outputs.artifact-url }})" \
+              >>"$GITHUB_STEP_SUMMARY"
+            echo "" >>"$GITHUB_STEP_SUMMARY"
+          fi
           if [ -s out/emulator/native-check.txt ]; then
             echo "### native check" >>"$GITHUB_STEP_SUMMARY"
             echo "" >>"$GITHUB_STEP_SUMMARY"
