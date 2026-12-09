@@ -1,0 +1,325 @@
+name: setup-recording
+
+# The setup flow as one MP4, and nothing else.
+#
+# The emulator and arm64 jobs already record their instrumentation runs, but
+# those recordings are the test suite: several methods, each starting from its
+# own state, with the install often done out of band. This workflow exists to
+# show the one thing a new user does - open the app on a phone with no agent,
+# install it, and see it verified - as a single continuous take.
+#
+# It runs on the real aarch64 phone runner for the same reason the install
+# needs one: the app sends the recipe's real install command to Termux, and on
+# x86_64 there is no freebuff-native to install. The job removes an existing
+# package first, so the recording starts from a clean state; the assertion in
+# SetupRecordingTest fails rather than record a reinstall under an install
+# story.
+#
+# Manual dispatch only, from any branch or tag. GitHub requires the workflow
+# file to exist on the default branch before it can be dispatched; `--ref`
+# then chooses the tree that is recorded. The recording is diagnostic evidence,
+# not a release gate.
+
+on:
+  workflow_dispatch:
+
+# The recording is also published as a release asset, so it can be watched in
+# the browser; that needs a writable token for this one repository.
+permissions:
+  contents: write
+
+# Never run two recordings at once: they would both drive the one phone screen.
+# A run that is already recording is allowed to finish.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  SCREENSTREAM_VERSION: '0.6.2'
+  SCREENSTREAM_SHA256: 7e579d9e6e14ba20e5ab898544121322529c95bf87b9eb1f74a2e9064e10f3f7
+  SCREENSTREAM_URL: https://github.com/MBanucu/screenstream/releases/download/v0.6.2/screenstream-0.6.2.apk
+  AGENT_PACKAGE: freebuff-native
+  RECORDING: out/setup-recording
+
+jobs:
+  record:
+    name: setup flow (arm64 recording)
+    # The label is the device. If the phone is offline the job stays queued -
+    # blocked, never green - which is the intended signal.
+    runs-on: [self-hosted, termux]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      # Exactly one transport, chosen here and exported as ANDROID_SERIAL. The
+      # phone's own adbd can be listed twice after a wireless session, and a
+      # bare adb call then fails with "more than one device". Restarting the
+      # server clears the stale entries; this step refuses if one is still
+      # there instead of letting the suite pick a serial at random.
+      - name: Require one aarch64 device
+        run: |
+          set -euo pipefail
+          adb kill-server >/dev/null 2>&1 || true
+          adb start-server
+          adb devices -l
+          serial=$(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
+          count=$(printf '%s\n' "$serial" | grep -c . || true)
+          if [ "$count" -ne 1 ]; then
+            echo "::error::expected exactly one authorised adb device, got $count"
+            exit 1
+          fi
+          abi=$(adb -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')
+          model=$(adb -s "$serial" shell getprop ro.product.model | tr -d '\r')
+          if [ "$abi" != arm64-v8a ]; then
+            echo "::error::$model reports abi '$abi'; this recording needs an arm64 device"
+            exit 1
+          fi
+          echo "ANDROID_SERIAL=$serial" >>"$GITHUB_ENV"
+          echo "recording on $model ($serial, $abi)"
+
+      # A UI suite cannot run behind the keyguard: the app is running, but every
+      # click lands on the lock screen. Wake the phone and hold it awake for the
+      # whole job. A PIN is only needed if a swipe does not dismiss the keyguard;
+      # set the DEVICE_PIN secret in that case, otherwise the step fails here
+      # instead of recording a black screen.
+      - name: Wake and unlock the device
+        env:
+          DEVICE_PIN: ${{ secrets.DEVICE_PIN }}
+        run: |
+          set -euo pipefail
+
+          keyguard() {
+            adb shell dumpsys window | tr -d '\r' \
+              | sed -n 's/.*mDreamingLockscreen=\([a-z]*\).*/\1/p' | head -1
+          }
+
+          setsid nohup bash -c 'while :; do adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1; sleep 15; done' \
+            >/dev/null 2>&1 &
+          echo $! >"$RUNNER_TEMP/keepawake.pid"
+
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+          adb shell input keyevent 82
+          sleep 1
+
+          if [ "$(keyguard)" != false ]; then
+            size=$(adb shell wm size | tr -d '\r' \
+              | sed -n 's/.*Physical size: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+            read -r width height <<<"${size:-1080 1920}"
+            adb shell input swipe "$((width / 2))" "$((height * 8 / 10))" \
+              "$((width / 2))" "$((height * 28 / 100))" 200
+            sleep 2
+          fi
+
+          if [ "$(keyguard)" != false ]; then
+            if [ -z "${DEVICE_PIN:-}" ]; then
+              echo "::error::the keyguard is up and no DEVICE_PIN secret is set"
+              exit 1
+            fi
+            adb shell input text "$DEVICE_PIN"
+            adb shell input keyevent 66
+            for _ in $(seq 1 10); do
+              [ "$(keyguard)" = false ] && break
+              sleep 1
+            done
+          fi
+
+          if [ "$(keyguard)" != false ]; then
+            echo "::error::the device is still locked (mDreamingLockscreen=$(keyguard))"
+            exit 1
+          fi
+          echo "device is awake and unlocked"
+
+      # The recorder is the pinned screenstream client and APK, exactly as the
+      # emulator job uses them. The phone has its own ffmpeg, which the client
+      # uses to extract the mark frames the run verifies.
+      - name: Install the recorder
+        run: |
+          set -euo pipefail
+          client="$RUNNER_TEMP/screenstream-client"
+          python3 -m venv --system-site-packages "$client"
+          "$client/bin/pip" install --quiet --disable-pip-version-check \
+            "screenstream-client==$SCREENSTREAM_VERSION"
+          "$client/bin/python" -c 'import screenstream_client'
+
+          apk="$RUNNER_TEMP/screenstream-$SCREENSTREAM_VERSION.apk"
+          curl -fsSL --retry 3 --connect-timeout 20 -o "$apk" "$SCREENSTREAM_URL"
+          echo "$SCREENSTREAM_SHA256  $apk" | sha256sum -c -
+          echo "SCREENSTREAM_APK=$apk" >>"$GITHUB_ENV"
+          echo "RECORDER_PYTHON=$client/bin/python" >>"$GITHUB_ENV"
+
+      - name: Build the app and test APKs
+        run: bash tools/termux-build.sh assembleDebug assembleDebugAndroidTest
+
+      # The recording must start where a new user starts: with no agent. The
+      # app's own check reports "Not installed" and the test asserts that, so a
+      # failure here is caught before the video is believed.
+      - name: Start from a clean state
+        run: |
+          set -euo pipefail
+          # `dpkg -s` still succeeds for "deinstall ok config-files", so ask
+          # for the status the app's own check reads.
+          installed() {
+            dpkg-query -W -f='${Status}' "$AGENT_PACKAGE" 2>/dev/null \
+              | grep -q 'install ok installed'
+          }
+          if installed; then
+            echo "removing $AGENT_PACKAGE so the recording starts uninstalled"
+            pkg uninstall -y "$AGENT_PACKAGE"
+          fi
+          if installed; then
+            echo "::error::$AGENT_PACKAGE is still installed; the recording would show a reinstall"
+            exit 1
+          fi
+          echo "$AGENT_PACKAGE is not installed"
+
+      # The recorder films the whole screen, so the MP4 begins on whatever the
+      # phone showed before the run - here the runner's Termux window, with
+      # whatever text-selection dialog a previous job left open. Close those
+      # and go to the launcher, so the first frame is the app being launched.
+      - name: Clear the screen before recording
+        run: |
+          set -euo pipefail
+          for _ in 1 2; do
+            adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+            sleep 1
+          done
+          adb shell input keyevent KEYCODE_HOME
+          sleep 2
+          adb shell dumpsys window | tr -d '\r' \
+            | sed -n 's/.*mCurrentFocus=//p' | head -1
+
+      # One instrumentation method, one screenstream run. test/android-e2e.py
+      # starts the recording before `am instrument`, so the MP4 begins with the
+      # app launching and ends on the verified Overview.
+      - name: Record the setup flow
+        run: |
+          set -euo pipefail
+          "$RECORDER_PYTHON" test/android-e2e.py --require-device \
+            --serial "$ANDROID_SERIAL" \
+            --only io.github.mbanucu.freebuffnative.SetupRecordingTest \
+            --instrument-timeout 1800 \
+            --run-dir "$RECORDING" \
+            --screenstream-apk "$SCREENSTREAM_APK"
+          test -s "$RECORDING/screen.mp4" || {
+            echo "::error::the run produced no screen.mp4"
+            exit 1
+          }
+
+      - name: Stop the keep-awake loop
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/keepawake.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/keepawake.pid")" 2>/dev/null || true
+            rm -f "$RUNNER_TEMP/keepawake.pid"
+          fi
+
+      - name: Upload the recorded setup flow (MP4)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: freebuff-setup-mp4
+          path: ${{ env.RECORDING }}/screen.mp4
+          if-no-files-found: error
+          retention-days: 30
+
+      # An artifact has to be downloaded and unzipped; a release asset's URL
+      # plays in the browser. One rolling tag holds the newest take and each run
+      # replaces the asset, so the URL stays the same and is worth linking. The
+      # artifact above keeps this run's own copy for 30 days.
+      - name: Publish the recording as a release asset
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mp4="$RECORDING/screen.mp4"
+          test -s "$mp4" || {
+            echo "::error::no screen.mp4 to publish"
+            exit 1
+          }
+
+          api="${GITHUB_API_URL:-https://api.github.com}/repos/${GITHUB_REPOSITORY}"
+          tag=setup-recording
+          asset=freebuff-setup.mp4
+          auth=(-H "Authorization: Bearer $GH_TOKEN"
+                -H "Accept: application/vnd.github+json")
+
+          body=$(printf '%s\n' \
+            "The app's setup flow as one continuous take, recorded on the phone from a clean state." \
+            "" \
+            "- run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            "- ref: \`${GITHUB_REF_NAME}\` at \`${GITHUB_SHA:0:7}\`" \
+            "" \
+            "Every run replaces this asset; the run above keeps its own copy as an artifact for 30 days.")
+          payload=$(python3 -c \
+            'import json,sys; print(json.dumps({"tag_name": sys.argv[1], "name": "Setup recording", "prerelease": True, "body": sys.argv[2]}))' \
+            "$tag" "$body")
+
+          # 404 means the rolling release does not exist yet; 200 means it does.
+          code=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' \
+            "${auth[@]}" "$api/releases/tags/$tag")
+          if [ "$code" = 404 ]; then
+            code=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' -X POST \
+              "${auth[@]}" -d "$payload" "$api/releases")
+          elif [ "$code" = 200 ]; then
+            code=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' -X PATCH \
+              "${auth[@]}" -d "$payload" "$api/releases/tags/$tag")
+          fi
+          if [ "$code" != 200 ] && [ "$code" != 201 ]; then
+            echo "::error::creating or updating the '$tag' release answered HTTP $code"
+            cat "$RUNNER_TEMP/release.json"
+            exit 1
+          fi
+
+          python3 - "$RUNNER_TEMP/release.json" "$asset" >"$RUNNER_TEMP/release.env" <<'PY'
+          import json, sys
+          release = json.load(open(sys.argv[1]))
+          mine = [a for a in release.get("assets", []) if a["name"] == sys.argv[2]]
+          print("RELEASE_ASSET_ID=%d" % (mine[0]["id"] if mine else 0))
+          print("RELEASE_UPLOAD_URL=%s" % release["upload_url"].split("{")[0])
+          PY
+          . "$RUNNER_TEMP/release.env"
+
+          # Replacing means deleting: GitHub will not overwrite an asset by name
+          # through the upload endpoint.
+          if [ "$RELEASE_ASSET_ID" != 0 ]; then
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+              "${auth[@]}" "$api/releases/assets/$RELEASE_ASSET_ID")
+            if [ "$code" != 204 ]; then
+              echo "::error::removing the previous '$asset' answered HTTP $code"
+              exit 1
+            fi
+          fi
+
+          code=$(curl -sS -o "$RUNNER_TEMP/asset.json" -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: video/mp4" \
+            --data-binary "@$mp4" \
+            "$RELEASE_UPLOAD_URL?name=$asset")
+          if [ "$code" != 201 ]; then
+            echo "::error::uploading $asset answered HTTP $code"
+            cat "$RUNNER_TEMP/asset.json"
+            exit 1
+          fi
+          url=$(python3 -c \
+            'import json,sys; print(json.load(open(sys.argv[1]))["browser_download_url"])' \
+            "$RUNNER_TEMP/asset.json")
+          echo "SETUP_RECORDING_URL=$url" >>"$GITHUB_ENV"
+          echo "published $url"
+
+      - name: Point at the recording
+        if: always()
+        run: |
+          echo "### setup recording" >>"$GITHUB_STEP_SUMMARY"
+          echo "" >>"$GITHUB_STEP_SUMMARY"
+          echo "The app installing and verifying freebuff in one continuous take:" \
+            >>"$GITHUB_STEP_SUMMARY"
+          echo "" >>"$GITHUB_STEP_SUMMARY"
+          if [ -n "${SETUP_RECORDING_URL:-}" ]; then
+            echo "- plays in the browser: $SETUP_RECORDING_URL" \
+              >>"$GITHUB_STEP_SUMMARY"
+          fi
+          echo "- this run's artifact: \`freebuff-setup-mp4\`" >>"$GITHUB_STEP_SUMMARY"
+          echo "- run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            >>"$GITHUB_STEP_SUMMARY"

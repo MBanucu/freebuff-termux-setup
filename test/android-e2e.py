@@ -15,6 +15,8 @@ single run directory.
                                 [--screenstream-sha256 SHA256]
                                 [--install-timeout SECONDS]
                                 [--require-device] [--skip-native]
+                                [--only CLASS[#METHOD]]
+                                [--instrument-timeout SECONDS]
 
 Every run records with screenstream.  The instrumentation writes a marker per
 test through screenstream's `ui_marker` control call, so `run.json` maps
@@ -344,7 +346,8 @@ class Device:
             return self.install_once(path, replace=False)
 
 
-def instrument(device, class_name, label=None, run_tag=None):
+def instrument(device, class_name, label=None, run_tag=None,
+               timeout=INSTRUMENT_TIMEOUT):
     """Run one test class; return (ok, output). The runner output is verbose."""
     name = label or class_name.rsplit(".", 1)[-1]
     extra = ""
@@ -355,7 +358,7 @@ def instrument(device, class_name, label=None, run_tag=None):
         extra = " -e screenstreamRun " + run_tag
     out = device.shell("am instrument -w -r -e class '%s'%s %s"
                        % (class_name, extra, RUNNER),
-                       timeout=INSTRUMENT_TIMEOUT)
+                       timeout=timeout)
     passed = re.search(r"OK \((\d+) tests?\)", out)
     if passed and "FAILURES!!!" not in out and "INSTRUMENTATION_FAILED" not in out:
         say("  %s: %s test(s) passed" % (name, passed.group(1)))
@@ -621,6 +624,14 @@ def main():
                         help="run only the native-free home, consent and About "
                              "tests; the native install check is then a recorded "
                              "follow-up")
+    parser.add_argument("--only", default=None, metavar="CLASS[#METHOD]",
+                        help="run one test class (or one method) instead of the "
+                             "setup and denied-permission classes; used by the "
+                             "setup-recording job")
+    parser.add_argument("--instrument-timeout", type=positive_seconds,
+                        default=INSTRUMENT_TIMEOUT,
+                        help="seconds to wait for one am instrument call "
+                             "(default: %(default)g)")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
@@ -671,28 +682,41 @@ def main():
         ok_denied = False
         expected_marks = 0
         try:
-            say("instrument: setup flow"
-                + (" (native-free tests only)" if args.skip_native else ""))
-            ok_flow, flow_output = instrument(
-                device,
-                UI_ONLY_CLASSES if args.skip_native else TEST_CLASS,
-                "SetupFlowTest (native-free methods only)"
-                if args.skip_native else None,
-                run_tag=run_tag)
-            expected_marks += test_count(flow_output)
-            if args.skip_native:
-                say("FOLLOW-UP: %s#cCheckRendersTheStatusCard was not run; "
-                    "the native install check is not covered by this run" % TEST_CLASS)
+            if args.only:
+                # One class, one recording: the setup-recording job drives the
+                # whole flow in a single method, so nothing else may run in it.
+                say("instrument: " + args.only)
+                ok_flow, flow_output = instrument(
+                    device, args.only, run_tag=run_tag,
+                    timeout=args.instrument_timeout)
+                expected_marks += test_count(flow_output)
+                ok_denied = True
+            else:
+                say("instrument: setup flow"
+                    + (" (native-free tests only)" if args.skip_native else ""))
+                ok_flow, flow_output = instrument(
+                    device,
+                    UI_ONLY_CLASSES if args.skip_native else TEST_CLASS,
+                    "SetupFlowTest (native-free methods only)"
+                    if args.skip_native else None,
+                    run_tag=run_tag)
+                expected_marks += test_count(flow_output)
+                if args.skip_native:
+                    say("FOLLOW-UP: %s#cCheckRendersTheStatusCard was not run; "
+                        "the native install check is not covered by this run"
+                        % TEST_CLASS)
 
-            # Revoking a dangerous permission kills the app process, and the
-            # runner lives there, so the denial path is a separate run with the
-            # permission revoked before it starts.
-            say("instrument: denied permission")
-            device.shell("pm revoke %s com.termux.permission.RUN_COMMAND" % PACKAGE)
-            ok_denied, denied_output = instrument(device, DENIED_CLASS,
-                                                 run_tag=run_tag)
-            expected_marks += test_count(denied_output)
-            device.shell("pm grant %s com.termux.permission.RUN_COMMAND" % PACKAGE)
+                # Revoking a dangerous permission kills the app process, and the
+                # runner lives there, so the denial path is a separate run with
+                # the permission revoked before it starts.
+                say("instrument: denied permission")
+                device.shell("pm revoke %s com.termux.permission.RUN_COMMAND"
+                             % PACKAGE)
+                ok_denied, denied_output = instrument(device, DENIED_CLASS,
+                                                     run_tag=run_tag)
+                expected_marks += test_count(denied_output)
+                device.shell("pm grant %s com.termux.permission.RUN_COMMAND"
+                             % PACKAGE)
         finally:
             if args.screenshots:
                 try:
